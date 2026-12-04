@@ -39,6 +39,9 @@ List<String> katexTextRunFontFamilies = <String>[];
 
 /// Builds the `TextPainter` used to shape [text] at [fontSizePx].
 ///
+/// [foreground], when given, paints the text with that [Paint] instead of a
+/// flat [color]; the halo pass uses it to stroke the run.
+///
 /// The family comes from [katexTextRunFontFamilies]; when that is empty no
 /// family is named at all, because the bundled KaTeX faces have no glyphs for
 /// these scripts and naming one would only produce tofu. Either way the run
@@ -49,6 +52,7 @@ TextPainter buildTextRunPainter(
   double fontSizePx, {
   Color color = const Color(0xFF000000),
   bool rtl = false,
+  Paint? foreground,
 }) {
   final families = katexTextRunFontFamilies;
   return TextPainter(
@@ -56,7 +60,9 @@ TextPainter buildTextRunPainter(
       text: text,
       style: TextStyle(
         fontSize: fontSizePx,
-        color: color,
+        // A `foreground` paint (the halo's stroke) replaces the fill colour.
+        color: foreground == null ? color : null,
+        foreground: foreground,
         height: 1,
         fontFamily: families.isEmpty ? null : families.first,
         fontFamilyFallback: families.length > 1 ? families.sublist(1) : null,

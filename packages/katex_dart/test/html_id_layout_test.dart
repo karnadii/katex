@@ -160,8 +160,6 @@ void _expectSameBox(BoxNode expected, BoxNode actual, String path) {
       expect(a.text, text, reason: '$path: text run text');
       expect(a.size, closeTo(size, _tol), reason: '$path: text run size');
       expect(a.rtl, rtl, reason: '$path: text run rtl');
-    default:
-      break;
   }
 }
 
@@ -198,7 +196,6 @@ List<(int, String, double, double)> _glyphPlacements(BoxNode root) {
       case SvgPathNode():
       case ImageNode():
       case TextRunNode():
-      default:
         break;
     }
   }

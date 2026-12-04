@@ -22,47 +22,20 @@ Math(r'\frac{a}', throwOnError: false,         // graceful error handling
 
 See [`example/`](example/) for a runnable gallery demo.
 
-## RaTeX-compatible API (`mathnote` branch)
+## Fork features (`main` branch)
 
-This fork's `mathnote` branch adds a second, **drop-in-compatible** surface
-that mirrors `ratex_flutter`'s API, so an app can swap the two engines
-without touching call sites:
+Beyond the upstream widget, `Math` supports:
 
 ```dart
-import 'package:katex/katex.dart';
-
-KaTeXWidget(latex: r'\frac{a}{b}', fontSize: 24, color: Colors.black);
-KaTeXWidget(
-  latex: r'\sum_{i=0}^n i',
-  displayMode: true,
-  maxWidth: 320,
-  onError: (e) => log(e.message),
-);
-
-await initKaTeX(); // no-op — KaTeX is pure Dart
-final dl = KaTeXEngine.instance.parseAndLayout(r'x^2');
-print(dl.width); // em
+Math(r'a+b+c=d', maxWidth: 200);                 // wrap at 200 px
+Math(r'\frac{a}{b}', softWrap: true);            // wrap to the parent
+Math(r'x^2', maxWidth: 120, minShrinkScale: .75); // shrink to fit, to a floor
+Math(r'\sqrt{x}', haloColor: Colors.white);      // contrasting halo behind ink
+Math(r'x', cache: myScopedCache);                // bound the layout cache
 ```
 
-| `ratex_flutter`            | `katex` (`mathnote`)        | Notes                                      |
-| -------------------------- | --------------------------- | ------------------------------------------ |
-| `RaTeXWidget`              | `KaTeXWidget`               | Same parameter names and defaults          |
-| `RaTeXException`           | `KaTeXException`            | Both carry `.message`                      |
-| `RaTeXEngine.instance`     | `KaTeXEngine.instance`      | Same `parseAndLayout` signature            |
-| `RaTeXColor`               | Flutter `Color`             |                                             |
-| `initRaTeX()`              | `initKaTeX()`               | No-op — KaTeX is pure Dart                 |
-| `raTeXRenderCache`         | `kaTeXRenderCache`          | Same LRU shape, keyed on `(latex, mode)`   |
-| `DisplayList`              | `KaTeXDisplayList`          | Same em `width`/`height`/`depth` triple    |
-
-Two behavioural differences are deliberate:
-
-* **Line breaking.** The core gained opt-in automatic line breaking in the
-  upstream PR #7 (`softWrap` / `maxWidth`, see "Line breaking" below) — KaTeX
-  itself never breaks a line. `KaTeXWidget` has not been wired to it yet, so
-  the compat widget still **scales** a too-wide formula down to fit, where
-  `RaTeXWidget` **wraps** it onto multiple lines.
-* RaTeX renders through FFI + an isolate hop, so it needs a frame before the
-  formula appears. KaTeX is pure Dart, so the formula is in the first frame.
+Layouts are kept in a `MathBoxCache` (LRU, keyed on the formula and the whole
+`KatexOptions`). The tree is colour-neutral, so recolouring never re-lays-out.
 
 ### Line breaking
 
@@ -84,6 +57,7 @@ there is nowhere legal to cut it.
 `softWrap` needs a bounded width constraint; under an unbounded one (a horizontal
 `ListView`, an unconstrained `Row`) it has nothing to wrap to and the expression stays
 on one line. `maxWidth` takes precedence and works anywhere.
+
 ## How it works
 
 The [`katex_dart`](https://pub.dev/packages/katex_dart) package parses the TeX into a `BoxNode`
