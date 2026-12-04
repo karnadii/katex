@@ -21,8 +21,7 @@ import 'package:katex_dart/katex_dart.dart';
 
 import 'katex_display_list.dart';
 import 'katex_exception.dart';
-import 'katex_render_cache.dart';
-import 'render/text_run_painter.dart';
+import 'math_box_cache.dart';
 
 /// Coerces any render-time failure into a [KaTeXException] so the `onError`
 /// callback and raw-value fallback receive a uniform type.
@@ -38,8 +37,8 @@ KaTeXException coerceRenderError(Object error) {
 /// The KaTeX engine.
 ///
 /// Use [KaTeXEngine.instance] — the engine is stateless and thread-safe
-/// (it holds no mutable state of its own; the cache is process-wide and
-/// separately resettable).
+/// (it holds no state of its own; layouts are kept in a [MathBoxCache] that
+/// callers may pass, defaulting to [MathBoxCache.shared]).
 class KaTeXEngine {
   static final KaTeXEngine instance = KaTeXEngine._();
   KaTeXEngine._();
@@ -71,11 +70,13 @@ class KaTeXEngine {
     bool displayMode = true,
     Color color = const Color(0xFF000000),
     double? maxWidthEm,
+    MathBoxCache? cache,
   }) {
     final box = parseBox(
       latex,
       displayMode: displayMode,
       maxWidthEm: maxWidthEm,
+      cache: cache,
     );
     return KaTeXDisplayList(
       box: box,
@@ -86,42 +87,27 @@ class KaTeXEngine {
 
   /// Parses [latex] and lays it out, returning the raw box tree.
   ///
-  /// The tree is colour-neutral and cached in [kaTeXRenderCache], so repeated
-  /// calls with the same inputs are a hash lookup.
+  /// The tree is colour-neutral and cached in [cache] (default
+  /// [MathBoxCache.shared]), so repeated calls with the same inputs are a hash
+  /// lookup.
   ///
   /// Throws [KaTeXException] when the formula cannot be parsed.
   BoxNode parseBox(
     String latex, {
     bool displayMode = true,
     double? maxWidthEm,
+    MathBoxCache? cache,
   }) {
-    final cached = kaTeXRenderCache.get(latex, displayMode, maxWidthEm);
-    if (cached != null) return cached;
-    final BoxNode box;
     try {
-      box = renderToBox(
+      return (cache ?? MathBoxCache.shared).resolve(
         latex,
-        options: KatexOptions(
-          displayMode: displayMode,
-          throwOnError: true,
-          // A finite budget makes the core wrap; an infinite one keeps
-          // KaTeX's own single-line behaviour.
-          maxWidth: maxWidthEm ?? double.infinity,
-          // Measure complex-script runs (Arabic, Hebrew, …) with the same
-          // TextPainter that will paint them, so the box tree reserves
-          // exactly the space they occupy.
-          measureTextRun: flutterTextRunMeasurer,
-        ),
+        flutterKatexOptions(displayMode: displayMode, maxWidthEm: maxWidthEm),
       );
     } on ParseError catch (e) {
       throw KaTeXException(e.message);
-    } on KaTeXException {
-      rethrow;
     } on Object catch (e) {
       throw KaTeXException(e.toString());
     }
-    kaTeXRenderCache.put(latex, displayMode, box, maxWidthEm);
-    return box;
   }
 }
 

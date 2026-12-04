@@ -4,6 +4,7 @@ import 'package:katex/katex.dart';
 import 'package:katex_dart/katex_dart.dart';
 
 void main() {
+  mathApiCleanupTests();
   testWidgets('renders valid inline TeX without error', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Math(r'\frac{a}{b}')));
 
@@ -85,5 +86,65 @@ void main() {
     );
 
     expect(tester.takeException(), isA<ParseError>());
+  });
+}
+
+void mathApiCleanupTests() {
+  group('Math shared options', () {
+    testWidgets('recolouring reuses the cached layout', (tester) async {
+      final cache = MathBoxCache();
+      Future<void> pump(Color color) => tester.pumpWidget(
+        MaterialApp(
+          home: Math('a+b', color: color, cache: cache),
+        ),
+      );
+      await pump(const Color(0xFFFF0000));
+      await pump(const Color(0xFF0000FF));
+      expect(cache.length, 1);
+    });
+
+    testWidgets('paints a halo without throwing', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Math(r'\sqrt{x}', haloColor: Color(0xFFFFFFFF)),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shrinks to the budget but never below minShrinkScale', (
+      tester,
+    ) async {
+      const tex = r'\frac{aaaaaaaa}{b}';
+      Future<Size> sizeFor({double? floor}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: Math(
+                tex,
+                fontSize: 20,
+                maxWidth: 40,
+                minShrinkScale: floor,
+              ),
+            ),
+          ),
+        );
+        return tester.getSize(
+          find
+              .descendant(
+                of: find.byType(Math),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        );
+      }
+
+      final natural = await sizeFor();
+      final shrunk = await sizeFor(floor: 0.1);
+      final floored = await sizeFor(floor: 0.99);
+      expect(shrunk.width, lessThan(natural.width));
+      expect(floored.width, natural.width);
+    });
   });
 }

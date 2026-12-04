@@ -9,10 +9,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katex/katex.dart';
+import 'package:katex_dart/katex_dart.dart';
 
 void main() {
   setUp(() {
-    kaTeXRenderCache.clear();
+    MathBoxCache.shared.clear();
   });
 
   group('KaTeXException', () {
@@ -78,7 +79,7 @@ void main() {
 
     test('parseBox returns a cached tree for a repeated parse', () {
       final first = KaTeXEngine.instance.parseBox('a+b');
-      expect(kaTeXRenderCache.length, 1);
+      expect(MathBoxCache.shared.length, 1);
       final second = KaTeXEngine.instance.parseBox('a+b');
       expect(identical(first, second), isTrue);
     });
@@ -87,7 +88,7 @@ void main() {
       final inline = KaTeXEngine.instance.parseBox('a+b', displayMode: false);
       final display = KaTeXEngine.instance.parseBox('a+b', displayMode: true);
       expect(identical(inline, display), isFalse);
-      expect(kaTeXRenderCache.length, 2);
+      expect(MathBoxCache.shared.length, 2);
     });
 
     test('parseBox caches per width budget', () {
@@ -99,21 +100,45 @@ void main() {
         maxWidthEm: 6,
       );
       expect(identical(unwrapped, wrapped), isFalse);
-      expect(kaTeXRenderCache.length, 2);
+      expect(MathBoxCache.shared.length, 2);
     });
   });
 
-  group('KaTeXRenderCache', () {
+  group('MathBoxCache', () {
     test('evicts the least recently used entry when full', () {
-      final cache = KaTeXRenderCache(maxSize: 2);
-      final box = KaTeXEngine.instance.parseBox('z');
-      cache.put('a', false, box);
-      cache.put('b', false, box);
-      cache.get('a', false); // refresh 'a'
-      cache.put('c', false, box);
+      final cache = MathBoxCache(maxEntries: 2);
+      const options = KatexOptions();
+      final a = cache.resolve('a', options);
+      cache.resolve('b', options);
+      cache.resolve('a', options); // refresh 'a'
+      cache.resolve('c', options);
       expect(cache.length, 2);
-      expect(cache.get('b', false), isNull);
-      expect(cache.get('a', false), isNotNull);
+      expect(identical(cache.resolve('a', options), a), isTrue);
+      expect(cache.length, 2);
+    });
+
+    test('keys on the whole options, not only the display mode', () {
+      final cache = MathBoxCache();
+      final plain = cache.resolve('a+b', const KatexOptions());
+      final leqno = cache.resolve('a+b', const KatexOptions(leqno: true));
+      expect(identical(plain, leqno), isFalse);
+      expect(cache.length, 2);
+    });
+
+    test('an injected cache is used instead of the shared one', () {
+      final cache = MathBoxCache();
+      KaTeXEngine.instance.parseBox('x', cache: cache);
+      expect(cache.length, 1);
+      expect(MathBoxCache.shared.length, 0);
+    });
+
+    test('failures are not cached', () {
+      final cache = MathBoxCache();
+      expect(
+        () => cache.resolve(r'\frac{a}{', const KatexOptions()),
+        throwsA(isA<ParseError>()),
+      );
+      expect(cache.length, 0);
     });
   });
 
