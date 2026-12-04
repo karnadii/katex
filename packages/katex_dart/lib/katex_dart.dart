@@ -6,6 +6,7 @@
 /// See `PLAN.md` and `tickets/BOARD.md` at the repo root for status.
 library;
 
+import 'package:katex_dart/src/ast/parse_node.dart' show ParseNode;
 import 'package:katex_dart/src/box/box_node.dart';
 import 'package:katex_dart/src/build/build_expression.dart';
 import 'package:katex_dart/src/build/katex_options.dart';
@@ -13,9 +14,15 @@ import 'package:katex_dart/src/parse/parse_tree.dart';
 import 'package:katex_dart/src/svg/svg_serializer.dart';
 
 // ---------------------------------------------------------------------------
-// Public exports — the box tree model, render options, and parse errors.
+// Public exports — the parse tree and box tree models, render options, and
+// parse errors.
 // ---------------------------------------------------------------------------
 
+// The parse-node hierarchy is part of the public model: consumers build trees
+// of these nodes by hand and hand them to renderNodesToBox (ADR-002). The
+// parse-level KernNode/RuleNode are hidden because the box tree already exports
+// box-level types with those names; the two are distinct kinds of node.
+export 'package:katex_dart/src/ast/parse_node.dart' hide KernNode, RuleNode;
 export 'package:katex_dart/src/box/box_node.dart';
 export 'package:katex_dart/src/build/katex_options.dart' show KatexOptions;
 // Font identity + per-glyph metrics types are part of the public box-tree model
@@ -26,6 +33,9 @@ export 'package:katex_dart/src/font/font_metrics.dart'
 export 'package:katex_dart/src/font/font_types.dart'
     show KatexFont, KatexFontFamily, KatexFontVariant;
 export 'package:katex_dart/src/parse/parse_error.dart' show ParseError;
+// Field types used by public ParseNode constructors (e.g. AtomNode.family and
+// MclassNode.mclass), so callers never have to reach into src/.
+export 'package:katex_dart/src/symbols/symbols.dart' show Group, MathClass;
 // Complex-script (Arabic/Hebrew/…) text runs. A backend that can shape and
 // measure text supplies a `TextRunMeasurer` via `KatexOptions.measureTextRun`
 // so the space reserved for a `TextRunNode` matches what it paints.
@@ -43,21 +53,42 @@ export 'package:katex_dart/src/build/text_run.dart'
 export 'package:katex_dart/src/svg/glyph_paths.g.dart'
     show katexGlyphPaths, katexGlyphUnitsPerEm;
 
-/// Renders [tex] to a [BoxNode] tree — the primary public API.
+/// Parses [tex] into a parse tree without building any boxes.
 ///
-/// Runs the full pipeline: lex + macro-expand + parse (via `parseTree`, T-008)
-/// → build the box tree (`buildHTML`/`buildExpression`, this ticket). The
-/// returned node is the root of the box tree; its `height`/`depth`/`width` (in
-/// em) describe the rendered extent.
+/// Runs lex + macro expansion + parse (via `parseTree`) and returns the
+/// [ParseNode] tree. Use [renderNodesToBox] to turn it into a box tree; this
+/// split lets callers construct or edit parse trees by hand without ever
+/// building a LaTeX string (ADR-002 patch 2, ADR-004).
+List<ParseNode> parseToNodes(String tex, {KatexOptions? options}) {
+  final opts = options ?? const KatexOptions();
+  return parseTree(tex, opts.toSettings());
+}
+
+/// Builds a box tree from an already-parsed [nodes] tree.
+///
+/// The inverse half of [parseToNodes]: runs the box-building phase
+/// (`buildHTML`/`buildExpression`) over the given parse tree. The returned
+/// node is the root of the box tree; its `height`/`depth`/`width` (in em)
+/// describe the rendered extent.
 ///
 /// Set [KatexOptions.maxWidth] (in em) to wrap a long expression onto several
 /// lines; the root is then a [VList] of lines instead of a single row.
-BoxNode renderToBox(String tex, {KatexOptions? options}) {
+BoxNode renderNodesToBox(List<ParseNode> nodes, {KatexOptions? options}) {
   final opts = options ?? const KatexOptions();
-  final settings = opts.toSettings();
-  final tree = parseTree(tex, settings);
-  return buildHTML(tree, opts.toOptions(), maxWidth: opts.maxWidth);
+  return buildHTML(nodes, opts.toOptions(), maxWidth: opts.maxWidth);
 }
+
+/// Renders [tex] to a [BoxNode] tree — the primary public API.
+///
+/// Runs the full pipeline: [parseToNodes] (lex + macro-expand + parse) →
+/// [renderNodesToBox] (build the box tree). The returned node is the root of
+/// the box tree; its `height`/`depth`/`width` (in em) describe the rendered
+/// extent.
+///
+/// Set [KatexOptions.maxWidth] (in em) to wrap a long expression onto several
+/// lines; the root is then a [VList] of lines instead of a single row.
+BoxNode renderToBox(String tex, {KatexOptions? options}) =>
+    renderNodesToBox(parseToNodes(tex, options: options), options: options);
 
 /// Renders [tex] to a self-contained SVG string, built on [renderToBox] and the
 /// box-tree SVG serializer (T-012).
