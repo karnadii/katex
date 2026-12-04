@@ -24,9 +24,11 @@ import 'render/text_run_painter.dart';
 /// Complex-script runs are measured with the same `TextPainter` that paints
 /// them, so the box tree reserves exactly the space they occupy.
 /// [maxWidthEm] is the line-breaking budget in em; `null` never wraps.
+/// [throwOnError] defaults to `false`, like [Math], so a cache warmed with the
+/// defaults is hit by a default [Math].
 KatexOptions flutterKatexOptions({
   bool displayMode = false,
-  bool throwOnError = true,
+  bool throwOnError = false,
   double? maxWidthEm,
 }) => KatexOptions(
   displayMode: displayMode,
@@ -55,16 +57,23 @@ class MathBoxCache {
 
   /// Returns the box tree for [tex] under [options], building it on a miss.
   ///
-  /// Throws [ParseError] when [tex] cannot be parsed; failures are not cached.
+  /// With `throwOnError: true`, throws [ParseError] when [tex] cannot be parsed
+  /// and caches nothing. With `false`, a parse failure builds KaTeX's red
+  /// error box, which is cached like any other tree.
+  ///
+  /// The key also covers [katexTextRunFontFamilies], since complex-script runs
+  /// are measured with it.
   BoxNode resolve(String tex, KatexOptions options) {
-    final key = _Key(tex, options);
+    final key = _Key(tex, options, katexTextRunFontFamilies);
     final hit = _entries.remove(key);
     if (hit != null) {
       _entries[key] = hit;
       return hit;
     }
     final box = renderToBox(tex, options: options);
-    _entries[key] = box;
+    // Store under a snapshot, so a caller mutating its macros map afterwards
+    // cannot corrupt the key this entry hashed under.
+    _entries[key.snapshot()] = box;
     if (_entries.length > maxEntries) {
       _entries.remove(_entries.keys.first);
     }
@@ -76,15 +85,38 @@ class MathBoxCache {
 }
 
 class _Key {
-  const _Key(this.tex, this.options);
+  const _Key(this.tex, this.options, this.fontFamilies);
 
   final String tex;
   final KatexOptions options;
+  final List<String> fontFamilies;
+
+  _Key snapshot() {
+    final macros = options.macros;
+    return _Key(
+      tex,
+      macros == null
+          ? options
+          : options.copyWith(macros: Map<String, Object?>.of(macros)),
+      List<String>.of(fontFamilies),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
-      other is _Key && tex == other.tex && options == other.options;
+      other is _Key &&
+      tex == other.tex &&
+      options == other.options &&
+      _listEquals(fontFamilies, other.fontFamilies);
 
   @override
-  int get hashCode => Object.hash(tex, options);
+  int get hashCode => Object.hash(tex, options, Object.hashAll(fontFamilies));
+
+  static bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }

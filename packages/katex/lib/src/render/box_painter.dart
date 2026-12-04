@@ -282,15 +282,11 @@ class KatexBoxPainter extends CustomPainter {
   /// Paints the halo (stroke) pass: the whole tree drawn as a stroke in
   /// [haloColor] instead of a fill.
   ///
-  /// The pass reuses the same tree walk as the animated reveal, so the halo
-  /// covers exactly the same set of leaves the fill pass does. The pass is an
-  /// explicit parameter, so painting holds no mutable state between calls.
+  /// It walks the same tree as the fill pass, so the halo covers exactly the
+  /// same leaves. The pass is an explicit parameter, so painting holds no
+  /// mutable state between calls.
   void _paintHaloPass(Canvas canvas, double pad, double baselineY) {
-    final ops = <_LeafOp>[];
-    _collect(root, pad, baselineY, color, ops, _PaintPass.halo);
-    for (final op in ops) {
-      op.draw(canvas);
-    }
+    _paintNode(canvas, root, pad, baselineY, color, _PaintPass.halo);
   }
 
   // --- Per-element collection (animated reveal) -----------------------------
@@ -504,6 +500,13 @@ class KatexBoxPainter extends CustomPainter {
       node.size * fontSize,
       color: currentColor,
       rtl: node.rtl,
+      foreground: pass == _PaintPass.halo
+          ? (Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = haloWidth
+              ..color = haloColor ?? currentColor)
+          : null,
     );
     // Place the run on the baseline, matching the glyph path.
     final ascent = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);

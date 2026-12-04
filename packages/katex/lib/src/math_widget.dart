@@ -1,9 +1,9 @@
 /// The public [Math] widget — the user-facing entry point for rendering LaTeX
 /// math in Flutter (T-017, milestone 5).
 ///
-/// [Math] is a thin, declarative wrapper over the pure-Dart pipeline: it calls
-/// `renderToBox` (from `package:katex_dart/katex_dart.dart`) **once per build** to parse
-/// and build the backend-agnostic box tree, then paints that tree with the
+/// [Math] is a thin, declarative wrapper over the pure-Dart pipeline: it asks
+/// a [MathBoxCache] for the backend-agnostic box tree (parsing and building it
+/// only when the formula or options changed), then paints that tree with the
 /// T-016 [KatexBoxPainter] inside a correctly-sized [CustomPaint]. There is no
 /// re-parsing during paint — the widget is a pure consumer of the box tree, in
 /// keeping with `PLAN.md`.
@@ -84,7 +84,10 @@ class Math extends StatelessWidget {
     this.haloColor,
     this.haloWidth = 3.0,
     this.cache,
-  });
+  }) : assert(
+         minShrinkScale == null || (minShrinkScale > 0 && minShrinkScale <= 1),
+         'minShrinkScale must be in (0, 1]',
+       );
 
   /// The LaTeX math source to render (e.g. `r'\frac{a}{b}'`).
   final String tex;
@@ -147,8 +150,6 @@ class Math extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fontSizePx = fontSize ?? kDefaultMathFontSize;
-
     if (maxWidth != null) {
       return _buildMath(context, maxWidth);
     }
@@ -157,12 +158,8 @@ class Math extends StatelessWidget {
     }
     // Wrapping needs the incoming width, which is only known at layout time.
     return LayoutBuilder(
-      builder: (context, constraints) => _buildMath(
-        context,
-        constraints.maxWidth.isFinite && fontSizePx > 0
-            ? constraints.maxWidth
-            : null,
-      ),
+      builder: (context, constraints) =>
+          _buildMath(context, constraints.maxWidth),
     );
   }
 
@@ -180,7 +177,15 @@ class Math extends StatelessWidget {
     return em > 0 ? em : null;
   }
 
-  Widget _buildMath(BuildContext context, double? budgetPx) {
+  Widget _buildMath(BuildContext context, double? requestedBudgetPx) {
+    // A non-finite or non-positive budget means "no budget", for wrapping and
+    // shrinking alike.
+    final budgetPx =
+        requestedBudgetPx != null &&
+            requestedBudgetPx.isFinite &&
+            requestedBudgetPx > 0
+        ? requestedBudgetPx
+        : null;
     final baseColor =
         color ??
         DefaultTextStyle.of(context).style.color ??
@@ -240,17 +245,12 @@ class Math extends StatelessWidget {
     if (scale >= 1.0 || scale < floor) {
       return canvas;
     }
+    // FittedBox lays the canvas out at its natural size and scales the paint,
+    // so the pivot is the canvas's own top-left rather than a clamped box.
     return SizedBox(
-      width: budgetPx,
+      width: size.width * scale,
       height: size.height * scale,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Transform.scale(
-          alignment: Alignment.centerLeft,
-          scale: scale,
-          child: canvas,
-        ),
-      ),
+      child: FittedBox(alignment: Alignment.topLeft, child: canvas),
     );
   }
 

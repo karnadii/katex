@@ -57,6 +57,7 @@ there is nowhere legal to cut it.
 `softWrap` needs a bounded width constraint; under an unbounded one (a horizontal
 `ListView`, an unconstrained `Row`) it has nothing to wrap to and the expression stays
 on one line. `maxWidth` takes precedence and works anywhere.
+
 ## How it works
 
 The [`katex_dart`](https://pub.dev/packages/katex_dart) package parses the TeX into a `BoxNode`

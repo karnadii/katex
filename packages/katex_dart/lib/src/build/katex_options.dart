@@ -13,11 +13,13 @@ import 'package:katex_dart/src/build/text_run.dart';
 import 'package:katex_dart/src/build/style.dart';
 import 'package:katex_dart/src/parse/parse_error.dart' show ParseError;
 import 'package:katex_dart/src/parse/settings.dart';
+import 'package:meta/meta.dart';
 
 /// User-facing options for rendering a TeX string.
 ///
 /// Pass an instance to `renderToBox`/`renderToSvg`. All fields are optional;
 /// the defaults match KaTeX (inline mode, no color, throw on error).
+@immutable
 class KatexOptions {
   /// Creates render options.
   const KatexOptions({

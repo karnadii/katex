@@ -105,6 +105,35 @@ void katexOptionsValueTests() {
       expect(a, isNot(KatexOptions(macros: {r'\x': '2'})));
     });
 
+    test('every field participates in equality', () {
+      const base = KatexOptions();
+      final variants = <KatexOptions>[
+        base.copyWith(displayMode: true),
+        base.copyWith(fontSize: 2),
+        base.copyWith(color: '#fff'),
+        base.copyWith(macros: {r'\x': '1'}),
+        base.copyWith(throwOnError: false),
+        base.copyWith(strict: 'ignore'),
+        base.copyWith(minRuleThickness: 0.1),
+        base.copyWith(maxSize: 3),
+        base.copyWith(measureTextRun: (text) => defaultTextRunMeasurer(text)),
+        base.copyWith(maxWidth: 4),
+        base.copyWith(startingEquationNumber: 2),
+        base.copyWith(leqno: true),
+        base.copyWith(trust: true),
+      ];
+      for (final variant in variants) {
+        expect(variant, isNot(base));
+      }
+    });
+
+    test('macros hash does not depend on insertion order', () {
+      final a = KatexOptions(macros: {r'\a': '1', r'\b': '2'});
+      final b = KatexOptions(macros: {r'\b': '2', r'\a': '1'});
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
     test('copyWith replaces only the named fields', () {
       const base = KatexOptions(displayMode: true);
       final next = base.copyWith(maxWidth: 5);

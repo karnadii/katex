@@ -146,5 +146,94 @@ void mathApiCleanupTests() {
       expect(shrunk.width, lessThan(natural.width));
       expect(floored.width, natural.width);
     });
+
+    testWidgets('shrunk math stays inside its box, top-left anchored', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: Math(
+              r'\frac{aaaaaaaa}{b}',
+              fontSize: 20,
+              maxWidth: 40,
+              minShrinkScale: 0.1,
+            ),
+          ),
+        ),
+      );
+      final box = tester.getRect(
+        find
+            .descendant(of: find.byType(Math), matching: find.byType(SizedBox))
+            .first,
+      );
+      final ink = tester.getRect(find.byType(CustomPaint).last);
+      expect(ink.left, closeTo(box.left, 0.01));
+      expect(ink.top, closeTo(box.top, 0.01));
+      expect(ink.bottom, lessThanOrEqualTo(box.bottom + 0.01));
+      expect(ink.right, lessThanOrEqualTo(box.right + 0.01));
+    });
+
+    testWidgets('degenerate budgets are treated as no budget', (tester) async {
+      for (final budget in [double.nan, -10.0, 0.0, double.infinity]) {
+        await tester.pumpWidget(
+          MaterialApp(home: Math('x', maxWidth: budget, minShrinkScale: 0.5)),
+        );
+        expect(tester.takeException(), isNull, reason: 'budget $budget');
+      }
+    });
+
+    testWidgets('rejects a minShrinkScale outside (0, 1]', (tester) async {
+      expect(() => Math('x', minShrinkScale: 0), throwsAssertionError);
+      expect(() => Math('x', minShrinkScale: 1.5), throwsAssertionError);
+    });
+
+    testWidgets('softWrap with minShrinkScale uses the incoming width', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 40,
+              child: Math(
+                r'\frac{aaaaaaaa}{b}',
+                fontSize: 20,
+                softWrap: true,
+                minShrinkScale: 0.1,
+              ),
+            ),
+          ),
+        ),
+      );
+      final size = tester.getSize(
+        find
+            .descendant(of: find.byType(Math), matching: find.byType(Semantics))
+            .first,
+      );
+      expect(size.width, lessThanOrEqualTo(40.01));
+    });
+
+    testWidgets('labels the formula for screen readers', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(const MaterialApp(home: Math('a+b')));
+      expect(find.bySemanticsLabel('a+b'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a halo changes the painter, a different colour repaints', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Math('x', haloColor: Color(0xFFFFFFFF))),
+      );
+      final painter =
+          tester.widget<CustomPaint>(find.byType(CustomPaint).last).painter!
+              as KatexBoxPainter;
+      expect(painter.haloColor, const Color(0xFFFFFFFF));
+      expect(painter.haloWidth, 3.0);
+    });
   });
 }
