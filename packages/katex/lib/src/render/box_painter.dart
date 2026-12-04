@@ -165,14 +165,12 @@ class KatexBoxPainter extends CustomPainter {
   /// crosses a curve, grid line, or axis. Set `null` (the default) to skip
   /// the halo pass entirely.
   ///
-  /// The halo is the same idea as RaTeX's `haloColor` and the plotter's
-  /// `paintTextWithHalo`: a stroke pass in the contrasting colour, then the
-  /// normal fill pass on top.
+  /// The halo is a stroke pass in the contrasting colour, then the normal
+  /// fill pass on top.
   final Color? haloColor;
 
   /// Halo stroke width in **logical pixels** (not em). Ignored when
-  /// [haloColor] is `null`. Defaults to `3.0`, matching RaTeX and the
-  /// plotter.
+  /// [haloColor] is `null`. Defaults to `3.0`.
   final double haloWidth;
 
   // Cache of laid-out TextPainters keyed by (text, family, variant, size, rgb)
@@ -835,8 +833,7 @@ class KatexBoxPainter extends CustomPainter {
   /// The stroked [TextPainter] used by the halo pass.
   ///
   /// The stroke width is in **logical pixels** (not em) so the halo keeps a
-  /// constant weight at every font size — the same rule RaTeX and the
-  /// plotter's `paintTextWithHalo` follow.
+  /// constant weight at every font size.
   TextPainter _haloTextPainterFor(GlyphNode node) {
     final halo = haloColor ?? const Color(0xFF000000);
     final key = _GlyphKey(

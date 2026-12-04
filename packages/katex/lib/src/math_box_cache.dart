@@ -5,8 +5,7 @@
 /// every rebuild (a note-taking list, say) therefore wants the tree kept.
 ///
 /// The cache is an ordinary object, not a global: a host creates one per
-/// scope it wants to bound (a document, a screen), passes it to [Math] or
-/// [KaTeXEngine], and drops it with that scope. [MathBoxCache.shared] is the
+/// scope it wants to bound (a document, a screen), passes it to [Math], and drops it with that scope. [MathBoxCache.shared] is the
 /// default for callers that do not care.
 ///
 /// The key is the formula plus the whole [KatexOptions], so two renders that

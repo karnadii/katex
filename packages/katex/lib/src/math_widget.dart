@@ -9,8 +9,9 @@
 /// keeping with `PLAN.md`.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
-import 'package:katex/src/katex_engine.dart' show fitScale;
 import 'package:katex/src/math_box_cache.dart';
 import 'package:katex/src/render/box_painter.dart';
 import 'package:katex_dart/katex_dart.dart';
@@ -235,7 +236,7 @@ class Math extends StatelessWidget {
     if (floor == null || budgetPx == null) {
       return canvas;
     }
-    final scale = fitScale(naturalWidth: size.width, maxWidthEm: budgetPx);
+    final scale = size.width > 0 ? math.min(1.0, budgetPx / size.width) : 1.0;
     if (scale >= 1.0 || scale < floor) {
       return canvas;
     }
