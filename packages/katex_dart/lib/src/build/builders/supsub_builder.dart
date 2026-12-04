@@ -24,6 +24,13 @@ void registerSupSubBuilder(Map<String, GroupBuilder> registry) {
 
 // Mirrors KaTeX's utils.isCharacterBox for the MVP node set.
 bool isCharacterBox(ParseNode? node) {
+  // An id-only HtmlNode is a transparent wrapper (ADR-002 §1): look through it
+  // so wrapping a script base does not defeat italic correction.
+  if (node is HtmlNode &&
+      node.attributes.length == 1 &&
+      node.attributes.containsKey('id')) {
+    node = node.body.isEmpty ? null : node.body.first;
+  }
   if (node == null) {
     return false;
   }

@@ -93,7 +93,34 @@ BoxNode _buildHtmlMathml(ast.HtmlMathmlNode group, Options options) {
 
 BoxNode _buildHtml(ast.HtmlNode group, Options options) {
   final elements = buildExpression(group.body, options, isRealGroup: false);
-  return makeFragment(elements);
+  final id = group.attributes['id'];
+  if (id == null) {
+    return makeFragment(elements);
+  }
+
+  // Preserve the id on the box tree. Reuse the inner atom's span (rather than
+  // adding a wrapper) so the tree shape, dimensions and glyph positions are
+  // exactly those of the unwrapped atom; only `sourceId` is new. Its classes
+  // (the atom class, e.g. `mord`/`mbin`) are carried over so inter-atom spacing
+  // and bin cancellation keep seeing the same class as before.
+  if (elements.length == 1 && elements.first is SpanNode) {
+    final inner = elements.first as SpanNode;
+    return SpanNode(
+      inner.children,
+      color: inner.color,
+      classes: inner.classes,
+      sizeMultiplier: inner.sizeMultiplier,
+      sourceId: id,
+    );
+  }
+
+  // Multi-element / non-span body: wrap the fragment but still carry the first
+  // element's atom class so the group participates in spacing identically.
+  final first = elements.isEmpty ? null : elements.first;
+  final classes = first is SpanNode && first.classes.isNotEmpty
+      ? <String>[first.classes.first]
+      : const <String>[];
+  return SpanNode([makeFragment(elements)], classes: classes, sourceId: id);
 }
 
 BoxNode _buildHref(ast.HrefNode group, Options options) {

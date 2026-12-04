@@ -714,6 +714,7 @@ class SpanNode extends BoxNode {
     this.color,
     this.classes = const [],
     this.sizeMultiplier = 1.0,
+    this.sourceId,
   });
 
   /// The wrapped children, laid out horizontally like an [HBox].
@@ -729,6 +730,11 @@ class SpanNode extends BoxNode {
   /// A size multiplier applied to the group (KaTeX sizing), default `1.0`.
   final double sizeMultiplier;
 
+  /// An opaque source identifier carried over from `\htmlId` (or supplied by
+  /// a caller lowering an editable atom). `null` means the span has no source
+  /// identity. It is pure metadata: it never affects dimensions or layout.
+  final Object? sourceId;
+
   @override
   double get width => _sumWidth(children);
 
@@ -742,7 +748,8 @@ class SpanNode extends BoxNode {
   String toString() =>
       'SpanNode(${children.length} children'
       '${color != null ? ', color: $color' : ''}'
-      '${classes.isNotEmpty ? ', classes: $classes' : ''}, '
+      '${classes.isNotEmpty ? ', classes: $classes' : ''}'
+      '${sourceId != null ? ', sourceId: $sourceId' : ''}, '
       '$_dims)';
 }
 
