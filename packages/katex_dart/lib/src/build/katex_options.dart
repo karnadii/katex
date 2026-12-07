@@ -36,6 +36,7 @@ class KatexOptions {
     this.startingEquationNumber = 1,
     this.leqno = false,
     this.trust = false,
+    this.preserveInlineTags = false,
   });
 
   /// Whether to typeset as display math (`true`) or inline math (`false`,
@@ -94,6 +95,14 @@ class KatexOptions {
   /// count for each render.
   final int startingEquationNumber;
 
+  /// Whether inline `\tag` input is tolerated instead of rejected.
+  ///
+  /// KaTeX throws when `\tag` appears outside display mode. A lossless editor
+  /// can set this to keep such documents loadable; the caller is then
+  /// responsible for preserving the dropped `\tag{…}` source verbatim.
+  /// Defaults to `false`, matching KaTeX.
+  final bool preserveInlineTags;
+
   /// Width budget for **automatic line breaking**, in em. `double.infinity`
   /// (the default) never wraps.
   ///
@@ -130,6 +139,7 @@ class KatexOptions {
     int? startingEquationNumber,
     bool? leqno,
     Object? trust,
+    bool? preserveInlineTags,
   }) => KatexOptions(
     displayMode: displayMode ?? this.displayMode,
     fontSize: fontSize ?? this.fontSize,
@@ -145,6 +155,7 @@ class KatexOptions {
         startingEquationNumber ?? this.startingEquationNumber,
     leqno: leqno ?? this.leqno,
     trust: trust ?? this.trust,
+    preserveInlineTags: preserveInlineTags ?? this.preserveInlineTags,
   );
 
   /// Value equality over every field, so options can key a cache.
@@ -167,7 +178,8 @@ class KatexOptions {
           maxWidth == other.maxWidth &&
           startingEquationNumber == other.startingEquationNumber &&
           leqno == other.leqno &&
-          trust == other.trust;
+          trust == other.trust &&
+          preserveInlineTags == other.preserveInlineTags;
 
   @override
   int get hashCode => Object.hash(
@@ -188,6 +200,7 @@ class KatexOptions {
     startingEquationNumber,
     leqno,
     trust,
+    preserveInlineTags,
   );
 
   static bool _macrosEqual(Map<String, Object?>? a, Map<String, Object?>? b) {
@@ -211,6 +224,7 @@ class KatexOptions {
     strict: strict,
     minRuleThickness: minRuleThickness,
     maxSize: maxSize,
+    preserveInlineTags: preserveInlineTags,
   );
 
   /// Builds the initial build-time [Options] for these render options,

@@ -1456,5 +1456,13 @@ void main() {
         ),
       );
     });
+
+    test(r'preserveInlineTags keeps inline \tag loadable', () {
+      final root = renderToBox(
+        r'\tag{hi} x+y',
+        options: const KatexOptions(preserveInlineTags: true),
+      );
+      expect(tagInk(root), isEmpty);
+    });
   });
 }

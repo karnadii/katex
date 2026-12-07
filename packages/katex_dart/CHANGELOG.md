@@ -10,6 +10,8 @@
   `TextRunNode`, `{CD}`, `\tag`, automatic equation numbers, `gather`,
   `equation`, `smallmatrix`, `\oiint`/`\oiiint`, stacked single-arrow
   delimiters, and the accent, `\c`, `\phantom` and astral-glyph fixes.
+- `KatexOptions.preserveInlineTags` keeps inline `\tag` input loadable for
+  lossless editors instead of throwing; the default still matches KaTeX.
 - `SpanNode.sourceId` (from `\htmlId`) and the public `parseToNodes` /
   `renderNodesToBox` API.
 
