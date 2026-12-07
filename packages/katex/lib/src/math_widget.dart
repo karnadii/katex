@@ -1,17 +1,19 @@
 /// The public [Math] widget — the user-facing entry point for rendering LaTeX
 /// math in Flutter (T-017, milestone 5).
 ///
-/// [Math] is a thin, declarative wrapper over the pure-Dart pipeline: it calls
-/// `renderToBox` (from `package:katex_dart/katex_dart.dart`) **once per build** to parse
-/// and build the backend-agnostic box tree, then paints that tree with the
+/// [Math] is a thin, declarative wrapper over the pure-Dart pipeline: it asks
+/// a [MathBoxCache] for the backend-agnostic box tree (parsing and building it
+/// only when the formula or options changed), then paints that tree with the
 /// T-016 [KatexBoxPainter] inside a correctly-sized [CustomPaint]. There is no
 /// re-parsing during paint — the widget is a pure consumer of the box tree, in
 /// keeping with `PLAN.md`.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
+import 'package:katex/src/math_box_cache.dart';
 import 'package:katex/src/render/box_painter.dart';
-import 'package:katex/src/render/text_run_painter.dart';
 import 'package:katex_dart/katex_dart.dart';
 
 /// The default base font size, in logical pixels per em, used when the caller
@@ -78,7 +80,14 @@ class Math extends StatelessWidget {
     this.throwOnError = false,
     this.softWrap = false,
     this.maxWidth,
-  });
+    this.minShrinkScale,
+    this.haloColor,
+    this.haloWidth = 3.0,
+    this.cache,
+  }) : assert(
+         minShrinkScale == null || (minShrinkScale > 0 && minShrinkScale <= 1),
+         'minShrinkScale must be in (0, 1]',
+       );
 
   /// The LaTeX math source to render (e.g. `r'\frac{a}{b}'`).
   final String tex;
@@ -115,23 +124,42 @@ class Math extends StatelessWidget {
   /// the incoming constraint (when [softWrap]) / not wrap at all.
   final double? maxWidth;
 
+  /// When a formula is still wider than its budget after wrapping, the
+  /// smallest uniform scale it may be shrunk to in order to fit, or `null`
+  /// (the default) to never shrink.
+  ///
+  /// Below this scale the glyphs stop being legible, so the formula keeps its
+  /// natural width and overflows instead; the host is expected to scroll it.
+  /// Only applies when a width budget exists ([maxWidth], or [softWrap] under
+  /// a bounded constraint).
+  final double? minShrinkScale;
+
+  /// Optional contrasting colour stroked behind every glyph, so a label stays
+  /// readable where it crosses a curve or grid line. `null` skips the pass.
+  final Color? haloColor;
+
+  /// Halo stroke width in logical pixels. Ignored when [haloColor] is `null`.
+  final double haloWidth;
+
+  /// Where laid-out box trees are kept between builds. Defaults to
+  /// [MathBoxCache.shared]; pass your own to bound the cache to a scope.
+  final MathBoxCache? cache;
+
   /// KaTeX's error color (`#cc0000`), used for the default fallback rendering.
   static const Color _errorColor = Color(0xFFCC0000);
 
   @override
   Widget build(BuildContext context) {
-    final fontSizePx = fontSize ?? kDefaultMathFontSize;
-
     if (maxWidth != null) {
-      return _buildMath(context, _emBudget(maxWidth!, fontSizePx));
+      return _buildMath(context, maxWidth);
     }
     if (!softWrap) {
-      return _buildMath(context, double.infinity);
+      return _buildMath(context, null);
     }
     // Wrapping needs the incoming width, which is only known at layout time.
     return LayoutBuilder(
       builder: (context, constraints) =>
-          _buildMath(context, _emBudget(constraints.maxWidth, fontSizePx)),
+          _buildMath(context, constraints.maxWidth),
     );
   }
 
@@ -141,15 +169,23 @@ class Math extends StatelessWidget {
   /// [kInkOverflowPadEm] on each side — so the box itself may only use what is
   /// left after that pad. A non-finite or degenerate (≤ 0) budget disables
   /// wrapping rather than putting every chunk on its own line.
-  static double _emBudget(double widthPx, double fontSizePx) {
-    if (!widthPx.isFinite || fontSizePx <= 0) {
-      return double.infinity;
+  static double? _emBudget(double? widthPx, double fontSizePx) {
+    if (widthPx == null || !widthPx.isFinite || fontSizePx <= 0) {
+      return null;
     }
     final em = widthPx / fontSizePx - 2 * kInkOverflowPadEm;
-    return em > 0 ? em : double.infinity;
+    return em > 0 ? em : null;
   }
 
-  Widget _buildMath(BuildContext context, double maxWidthEm) {
+  Widget _buildMath(BuildContext context, double? requestedBudgetPx) {
+    // A non-finite or non-positive budget means "no budget", for wrapping and
+    // shrinking alike.
+    final budgetPx =
+        requestedBudgetPx != null &&
+            requestedBudgetPx.isFinite &&
+            requestedBudgetPx > 0
+        ? requestedBudgetPx
+        : null;
     final baseColor =
         color ??
         DefaultTextStyle.of(context).style.color ??
@@ -158,25 +194,16 @@ class Math extends StatelessWidget {
 
     final BoxNode box;
     try {
-      box = renderToBox(
+      // The tree is colour-neutral: the base colour is applied at paint time,
+      // so recolouring a formula is a cache hit and costs no re-layout.
+      box = (cache ?? MathBoxCache.shared).resolve(
         tex,
-        options: KatexOptions(
+        flutterKatexOptions(
           displayMode: displayMode,
-          color: _toCssColor(color),
           throwOnError: throwOnError,
-          // Measure complex-script runs (Arabic, Hebrew, …) with the same
-          // TextPainter that will paint them, so the box tree reserves exactly
-          // the space they occupy. Without this the core falls back to a rough
-          // estimate and the surrounding atoms sit slightly wrong.
-          measureTextRun: flutterTextRunMeasurer,
-          maxWidth: maxWidthEm,
+          maxWidthEm: _emBudget(budgetPx, fontSizePx),
         ),
       );
-    } on ParseError catch (error) {
-      if (throwOnError) {
-        rethrow;
-      }
-      return _buildError(context, error);
     } on Object catch (error) {
       if (throwOnError) {
         rethrow;
@@ -189,7 +216,7 @@ class Math extends StatelessWidget {
     // box (bold-glyph overshoot, brace SVG, deep \cfrac denominators) is not
     // clipped by a parent. Mirrors the SVG serializer's content pad.
     final size = boxSizePxPadded(box, fontSizePx);
-    return SizedBox.fromSize(
+    final canvas = SizedBox.fromSize(
       size: size,
       child: CustomPaint(
         size: size,
@@ -198,8 +225,32 @@ class Math extends StatelessWidget {
           fontSize: fontSizePx,
           color: baseColor,
           inkPadEm: kInkOverflowPadEm,
+          haloColor: haloColor,
+          haloWidth: haloWidth,
         ),
       ),
+    );
+
+    return Semantics(label: tex, child: _shrinkToFit(canvas, size, budgetPx));
+  }
+
+  /// Scales [canvas] down to [budgetPx] when it is too wide and the scale
+  /// stays at or above [minShrinkScale]; otherwise returns it untouched.
+  Widget _shrinkToFit(Widget canvas, Size size, double? budgetPx) {
+    final floor = minShrinkScale;
+    if (floor == null || budgetPx == null) {
+      return canvas;
+    }
+    final scale = size.width > 0 ? math.min(1.0, budgetPx / size.width) : 1.0;
+    if (scale >= 1.0 || scale < floor) {
+      return canvas;
+    }
+    // FittedBox lays the canvas out at its natural size and scales the paint,
+    // so the pivot is the canvas's own top-left rather than a clamped box.
+    return SizedBox(
+      width: size.width * scale,
+      height: size.height * scale,
+      child: FittedBox(alignment: Alignment.topLeft, child: canvas),
     );
   }
 
@@ -208,17 +259,5 @@ class Math extends StatelessWidget {
       return onError!(context, error);
     }
     return Text(tex, style: const TextStyle(color: _errorColor));
-  }
-
-  /// Converts a Flutter [Color] to the `#rrggbb` CSS string [KatexOptions]
-  /// expects, or `null` when no color is set (so the box tree inherits the
-  /// painter's base color instead).
-  static String? _toCssColor(Color? color) {
-    if (color == null) {
-      return null;
-    }
-    final argb = color.toARGB32();
-    final rgb = argb & 0x00FFFFFF;
-    return '#${rgb.toRadixString(16).padLeft(6, '0')}';
   }
 }

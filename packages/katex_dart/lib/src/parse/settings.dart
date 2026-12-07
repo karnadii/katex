@@ -49,6 +49,7 @@ class Settings {
     double? maxSize,
     double? maxExpand,
     bool? globalGroup,
+    bool? preserveInlineTags,
   }) : displayMode = displayMode ?? false,
        output = output ?? OutputFormat.htmlAndMathml,
        leqno = leqno ?? false,
@@ -69,7 +70,8 @@ class Settings {
            : (maxSize < 0 ? 0 : maxSize),
        // default 1000; processor: (n) => max(0, n)
        maxExpand = maxExpand == null ? 1000 : (maxExpand < 0 ? 0 : maxExpand),
-       globalGroup = globalGroup ?? false;
+       globalGroup = globalGroup ?? false,
+       preserveInlineTags = preserveInlineTags ?? false;
 
   /// Whether the expression should be typeset as display math.
   final bool displayMode;
@@ -114,6 +116,14 @@ class Settings {
 
   /// Whether definitions are global by default.
   final bool globalGroup;
+
+  /// Whether inline `\tag` input is tolerated instead of rejected.
+  ///
+  /// KaTeX throws `\tag works only in display equations` outside display
+  /// mode. A lossless editor may need to keep such documents loadable: with
+  /// this flag the formula tree is returned unchanged, and the caller's
+  /// source-preservation layer keeps the dropped `\tag{…}` verbatim.
+  final bool preserveInlineTags;
 
   /// Resolves [strict] to a concrete value (`bool` or `String`), invoking a
   /// [StrictFunction] if that is how strictness is configured. When

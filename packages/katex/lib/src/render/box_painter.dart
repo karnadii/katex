@@ -109,12 +109,6 @@ int countRevealableLeaves(BoxNode node) {
     case EncloseNode():
       // One op for the frame/fill/strike decorations, plus the child's leaves.
       return 1 + countRevealableLeaves(node.child);
-    default:
-      // `BoxNode` is not sealed, so a node type this package does not know
-      // about can still arrive. Count it as one leaf rather than throwing:
-      // the reveal animation steps per leaf, and an unknown leaf is still
-      // something that has to appear.
-      return 1;
   }
 }
 
@@ -171,23 +165,13 @@ class KatexBoxPainter extends CustomPainter {
   /// crosses a curve, grid line, or axis. Set `null` (the default) to skip
   /// the halo pass entirely.
   ///
-  /// The halo is the same idea as RaTeX's `haloColor` and the plotter's
-  /// `paintTextWithHalo`: a stroke pass in the contrasting colour, then the
-  /// normal fill pass on top.
+  /// The halo is a stroke pass in the contrasting colour, then the normal
+  /// fill pass on top.
   final Color? haloColor;
 
   /// Halo stroke width in **logical pixels** (not em). Ignored when
-  /// [haloColor] is `null`. Defaults to `3.0`, matching RaTeX and the
-  /// plotter.
+  /// [haloColor] is `null`. Defaults to `3.0`.
   final double haloWidth;
-
-  /// Whether the current paint pass is the halo (stroke) pass.
-  ///
-  /// The halo is implemented as a second walk over the same tree with the
-  /// leaf painters in stroke mode, so the tree is traversed twice. A field
-  /// (rather than a parameter threaded through every method) keeps the
-  /// painter's public shape and the recursion signatures unchanged.
-  bool _strokePass = false;
 
   // Cache of laid-out TextPainters keyed by (text, family, variant, size, rgb)
   // so repeated glyphs (and repaints with the same content) reuse layout work.
@@ -224,7 +208,7 @@ class KatexBoxPainter extends CustomPainter {
     // final frame (drawn in the tree's natural z-order).
     if (animationMode == MathAnimationMode.none || t >= 1.0) {
       if (hasHalo) _paintHaloPass(canvas, pad, baselineY);
-      _paintNode(canvas, root, pad, baselineY, color);
+      _paintNode(canvas, root, pad, baselineY, color, _PaintPass.fill);
       return;
     }
     if (t <= 0.0) {
@@ -236,7 +220,7 @@ class KatexBoxPainter extends CustomPainter {
     // position/colour already resolved), then reveal the ops one by one — each
     // fading in over its own [_kRevealWindow] slice of the timeline.
     final ops = <_LeafOp>[];
-    _collect(root, pad, baselineY, color, ops);
+    _collect(root, pad, baselineY, color, ops, _PaintPass.fill);
     if (ops.isEmpty) {
       return;
     }
@@ -298,21 +282,11 @@ class KatexBoxPainter extends CustomPainter {
   /// Paints the halo (stroke) pass: the whole tree drawn as a stroke in
   /// [haloColor] instead of a fill.
   ///
-  /// The pass reuses the same tree walk as the animated reveal, so the halo
-  /// covers exactly the same set of leaves the fill pass does. The stroke
-  /// flag is a field rather than a parameter on every leaf painter, which
-  /// keeps the recursion signatures unchanged.
+  /// It walks the same tree as the fill pass, so the halo covers exactly the
+  /// same leaves. The pass is an explicit parameter, so painting holds no
+  /// mutable state between calls.
   void _paintHaloPass(Canvas canvas, double pad, double baselineY) {
-    final ops = <_LeafOp>[];
-    _strokePass = true;
-    try {
-      _collect(root, pad, baselineY, color, ops);
-      for (final op in ops) {
-        op.draw(canvas);
-      }
-    } finally {
-      _strokePass = false;
-    }
+    _paintNode(canvas, root, pad, baselineY, color, _PaintPass.halo);
   }
 
   // --- Per-element collection (animated reveal) -----------------------------
@@ -326,6 +300,7 @@ class KatexBoxPainter extends CustomPainter {
     double baselineY,
     Color currentColor,
     List<_LeafOp> ops,
+    _PaintPass pass,
   ) {
     switch (node) {
       case GlyphNode():
@@ -334,7 +309,7 @@ class KatexBoxPainter extends CustomPainter {
             node,
             x,
             baselineY,
-            (c) => _paintGlyph(c, node, x, baselineY, currentColor),
+            (c) => _paintGlyph(c, node, x, baselineY, currentColor, pass),
           ),
         );
       case RuleNode():
@@ -343,16 +318,23 @@ class KatexBoxPainter extends CustomPainter {
             node,
             x,
             baselineY,
-            (c) => _paintRule(c, node, x, baselineY, currentColor),
+            (c) => _paintRule(c, node, x, baselineY, currentColor, pass),
           ),
         );
       case KernNode():
         break;
       case HBox():
-        _collectHorizontal(node.children, x, baselineY, currentColor, ops);
+        _collectHorizontal(
+          node.children,
+          x,
+          baselineY,
+          currentColor,
+          ops,
+          pass,
+        );
       case SpanNode():
         final spanColor = _parseColor(node.color) ?? currentColor;
-        _collectHorizontal(node.children, x, baselineY, spanColor, ops);
+        _collectHorizontal(node.children, x, baselineY, spanColor, ops, pass);
       case VList():
         for (final pos in node.positions) {
           _collect(
@@ -361,6 +343,7 @@ class KatexBoxPainter extends CustomPainter {
             baselineY + pos.shift * fontSize,
             currentColor,
             ops,
+            pass,
           );
         }
       case SvgPathNode():
@@ -369,7 +352,7 @@ class KatexBoxPainter extends CustomPainter {
             node,
             x,
             baselineY,
-            (c) => _paintSvgPath(c, node, x, baselineY, currentColor),
+            (c) => _paintSvgPath(c, node, x, baselineY, currentColor, pass),
           ),
         );
       case EncloseNode():
@@ -380,18 +363,24 @@ class KatexBoxPainter extends CustomPainter {
             node,
             x,
             baselineY,
-            (c) =>
-                _paintEncloseDecorations(c, node, x, baselineY, currentColor),
+            (c) => _paintEncloseDecorations(
+              c,
+              node,
+              x,
+              baselineY,
+              currentColor,
+              pass,
+            ),
           ),
         );
-        _collect(node.child, x, baselineY, currentColor, ops);
+        _collect(node.child, x, baselineY, currentColor, ops, pass);
       case ImageNode():
         ops.add(
           _leafOp(
             node,
             x,
             baselineY,
-            (c) => _paintImage(c, node, x, baselineY, currentColor),
+            (c) => _paintImage(c, node, x, baselineY, currentColor, pass),
           ),
         );
       case TextRunNode():
@@ -400,7 +389,7 @@ class KatexBoxPainter extends CustomPainter {
             node,
             x,
             baselineY,
-            (c) => _paintTextRun(c, node, x, baselineY, currentColor),
+            (c) => _paintTextRun(c, node, x, baselineY, currentColor, pass),
           ),
         );
     }
@@ -412,6 +401,7 @@ class KatexBoxPainter extends CustomPainter {
     double baselineY,
     Color currentColor,
     List<_LeafOp> ops,
+    _PaintPass pass,
   ) {
     var cursor = x;
     for (final child in children) {
@@ -419,7 +409,7 @@ class KatexBoxPainter extends CustomPainter {
         cursor += child.width * fontSize;
         continue;
       }
-      _collect(child, cursor, baselineY, currentColor, ops);
+      _collect(child, cursor, baselineY, currentColor, ops, pass);
       cursor += child.width * fontSize;
     }
   }
@@ -454,30 +444,38 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     switch (node) {
       case GlyphNode():
-        _paintGlyph(canvas, node, x, baselineY, currentColor);
+        _paintGlyph(canvas, node, x, baselineY, currentColor, pass);
       case RuleNode():
-        _paintRule(canvas, node, x, baselineY, currentColor);
+        _paintRule(canvas, node, x, baselineY, currentColor, pass);
       case KernNode():
         // A bare kern has no visual; it only advances x inside an
         // HBox/Span, which the horizontal layout handles.
         break;
       case HBox():
-        _paintHorizontal(canvas, node.children, x, baselineY, currentColor);
+        _paintHorizontal(
+          canvas,
+          node.children,
+          x,
+          baselineY,
+          currentColor,
+          pass,
+        );
       case SpanNode():
-        _paintSpan(canvas, node, x, baselineY, currentColor);
+        _paintSpan(canvas, node, x, baselineY, currentColor, pass);
       case VList():
-        _paintVList(canvas, node, x, baselineY, currentColor);
+        _paintVList(canvas, node, x, baselineY, currentColor, pass);
       case SvgPathNode():
-        _paintSvgPath(canvas, node, x, baselineY, currentColor);
+        _paintSvgPath(canvas, node, x, baselineY, currentColor, pass);
       case EncloseNode():
-        _paintEnclose(canvas, node, x, baselineY, currentColor);
+        _paintEnclose(canvas, node, x, baselineY, currentColor, pass);
       case ImageNode():
-        _paintImage(canvas, node, x, baselineY, currentColor);
+        _paintImage(canvas, node, x, baselineY, currentColor, pass);
       case TextRunNode():
-        _paintTextRun(canvas, node, x, baselineY, currentColor);
+        _paintTextRun(canvas, node, x, baselineY, currentColor, pass);
     }
   }
 
@@ -495,12 +493,20 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     final tp = buildTextRunPainter(
       node.text,
       node.size * fontSize,
       color: currentColor,
       rtl: node.rtl,
+      foreground: pass == _PaintPass.halo
+          ? (Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeJoin = StrokeJoin.round
+              ..strokeWidth = haloWidth
+              ..color = haloColor ?? currentColor)
+          : null,
     );
     // Place the run on the baseline, matching the glyph path.
     final ascent = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
@@ -520,8 +526,9 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
-    if (_strokePass) {
+    if (pass == _PaintPass.halo) {
       return;
     }
     final left = x;
@@ -551,10 +558,11 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
-    _paintEncloseDecorations(canvas, node, x, baselineY, currentColor);
+    _paintEncloseDecorations(canvas, node, x, baselineY, currentColor, pass);
     // The content on top.
-    _paintNode(canvas, node.child, x, baselineY, currentColor);
+    _paintNode(canvas, node.child, x, baselineY, currentColor, pass);
   }
 
   /// Paints only the enclose decorations (frame/fill/strikes/phase) — not the
@@ -566,11 +574,12 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     // The enclose decorations are strokes in their own right; haloing them
     // would double their weight without adding contrast. The inner content
     // still gets its halo.
-    if (_strokePass) {
+    if (pass == _PaintPass.halo) {
       return;
     }
     // The decorations span the child's box: box-x [x, x+width], box-y
@@ -690,6 +699,7 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     if (node.pathData.isEmpty ||
         node.viewBoxWidth <= 0 ||
@@ -750,7 +760,7 @@ class KatexBoxPainter extends CustomPainter {
       ..color = currentColor
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
-    if (_strokePass) {
+    if (pass == _PaintPass.halo) {
       // Stroke the same path in the halo colour so the halo follows the
       // surd/brace silhouette rather than boxing it.
       canvas
@@ -779,8 +789,9 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
-    final tp = _strokePass
+    final tp = pass == _PaintPass.halo
         ? _haloTextPainterFor(node)
         : _textPainterFor(node, currentColor);
     // A glyph paints at its box origin. `skew`/`italic` are metadata consumed
@@ -825,8 +836,7 @@ class KatexBoxPainter extends CustomPainter {
   /// The stroked [TextPainter] used by the halo pass.
   ///
   /// The stroke width is in **logical pixels** (not em) so the halo keeps a
-  /// constant weight at every font size — the same rule RaTeX and the
-  /// plotter's `paintTextWithHalo` follow.
+  /// constant weight at every font size.
   TextPainter _haloTextPainterFor(GlyphNode node) {
     final halo = haloColor ?? const Color(0xFF000000);
     final key = _GlyphKey(
@@ -866,6 +876,7 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     final top = baselineY - node.height * fontSize;
     final bottom = baselineY + node.depth * fontSize;
@@ -883,9 +894,11 @@ class KatexBoxPainter extends CustomPainter {
       // the halo follows the dash pattern (including its gaps) instead of
       // boxing the whole rule.
       final paint = Paint()
-        ..color = _strokePass ? (haloColor ?? currentColor) : currentColor
+        ..color = pass == _PaintPass.halo
+            ? (haloColor ?? currentColor)
+            : currentColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = _strokePass ? sw + haloWidth : sw;
+        ..strokeWidth = pass == _PaintPass.halo ? sw + haloWidth : sw;
       final double sx;
       final double sy;
       final double ex;
@@ -917,7 +930,7 @@ class KatexBoxPainter extends CustomPainter {
     final paint = Paint()
       ..color = currentColor
       ..style = PaintingStyle.fill;
-    if (_strokePass) {
+    if (pass == _PaintPass.halo) {
       // The halo band hugs the rule's silhouette uniformly: fill the rect
       // grown by half the halo width on every side.
       final grow = haloWidth / 2;
@@ -938,6 +951,7 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     var cursor = x;
     for (final child in children) {
@@ -945,7 +959,7 @@ class KatexBoxPainter extends CustomPainter {
         cursor += child.width * fontSize;
         continue;
       }
-      _paintNode(canvas, child, cursor, baselineY, currentColor);
+      _paintNode(canvas, child, cursor, baselineY, currentColor, pass);
       cursor += child.width * fontSize;
     }
   }
@@ -958,9 +972,10 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     final spanColor = _parseColor(node.color) ?? currentColor;
-    _paintHorizontal(canvas, node.children, x, baselineY, spanColor);
+    _paintHorizontal(canvas, node.children, x, baselineY, spanColor, pass);
   }
 
   // --- VList ----------------------------------------------------------------
@@ -971,13 +986,14 @@ class KatexBoxPainter extends CustomPainter {
     double x,
     double baselineY,
     Color currentColor,
+    _PaintPass pass,
   ) {
     for (final pos in node.positions) {
       // `shift` is the downward offset of the element's baseline from the
       // vlist baseline (positive = down) → directly a +y in pixels. This
       // mirrors the SVG serializer exactly.
       final childBaselineY = baselineY + pos.shift * fontSize;
-      _paintNode(canvas, pos.box, x, childBaselineY, currentColor);
+      _paintNode(canvas, pos.box, x, childBaselineY, currentColor, pass);
     }
   }
 
@@ -1419,3 +1435,9 @@ class _SvgPathParser {
     return double.tryParse(_d.substring(start, _pos)) ?? 0;
   }
 }
+
+/// Which of the two passes a leaf painter is drawing.
+///
+/// The halo pass strokes every leaf in [KatexBoxPainter.haloColor]; the fill
+/// pass then paints the normal glyphs over it.
+enum _PaintPass { fill, halo }

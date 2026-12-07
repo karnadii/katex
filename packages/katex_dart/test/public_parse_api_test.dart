@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 /// string is involved — so they only compile and pass once [ParseNode], its
 /// subclasses, and [renderNodesToBox] are public.
 void main() {
+  katexOptionsValueTests();
   group('public parse-tree API', () {
     test('renderNodesToBox renders a hand-constructed symbol (no LaTeX)', () {
       final nodes = <ParseNode>[const MathOrdNode(mode: Mode.math, text: 'x')];
@@ -83,6 +84,62 @@ void main() {
       expect(root.width, greaterThan(0));
       // A fraction reaches further above the baseline than below it.
       expect(root.height, greaterThan(root.depth));
+    });
+  });
+}
+
+void katexOptionsValueTests() {
+  group('KatexOptions value semantics', () {
+    test('equal fields compare equal and hash alike', () {
+      const a = KatexOptions(displayMode: true, maxWidth: 12);
+      const b = KatexOptions(displayMode: true, maxWidth: 12);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
+    test('macros compare by content', () {
+      final a = KatexOptions(macros: {r'\x': '1'});
+      final b = KatexOptions(macros: {r'\x': '1'});
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a, isNot(KatexOptions(macros: {r'\x': '2'})));
+    });
+
+    test('every field participates in equality', () {
+      const base = KatexOptions();
+      final variants = <KatexOptions>[
+        base.copyWith(displayMode: true),
+        base.copyWith(fontSize: 2),
+        base.copyWith(color: '#fff'),
+        base.copyWith(macros: {r'\x': '1'}),
+        base.copyWith(throwOnError: false),
+        base.copyWith(strict: 'ignore'),
+        base.copyWith(minRuleThickness: 0.1),
+        base.copyWith(maxSize: 3),
+        base.copyWith(measureTextRun: (text) => defaultTextRunMeasurer(text)),
+        base.copyWith(maxWidth: 4),
+        base.copyWith(startingEquationNumber: 2),
+        base.copyWith(leqno: true),
+        base.copyWith(trust: true),
+      ];
+      for (final variant in variants) {
+        expect(variant, isNot(base));
+      }
+    });
+
+    test('macros hash does not depend on insertion order', () {
+      final a = KatexOptions(macros: {r'\a': '1', r'\b': '2'});
+      final b = KatexOptions(macros: {r'\b': '2', r'\a': '1'});
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
+    test('copyWith replaces only the named fields', () {
+      const base = KatexOptions(displayMode: true);
+      final next = base.copyWith(maxWidth: 5);
+      expect(next.displayMode, isTrue);
+      expect(next.maxWidth, 5);
+      expect(base.maxWidth, double.infinity);
     });
   });
 }

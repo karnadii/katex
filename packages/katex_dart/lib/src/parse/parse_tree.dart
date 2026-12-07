@@ -32,6 +32,13 @@ List<ParseNode> parseTree(String tex, Settings settings) {
   // In this case, separately parse the tag and wrap the tree.
   if (parser.gullet.macros.get(r'\df@tag') != null) {
     if (!settings.displayMode) {
+      if (settings.preserveInlineTags) {
+        // A lossless editor keeps inline `\tag` documents loadable: return
+        // the formula tree unchanged and let the caller preserve the dropped
+        // `\tag{…}` as verbatim source.
+        parser.gullet.macros.current.remove(r'\df@tag');
+        return tree;
+      }
       throw ParseError(r'\tag works only in display equations');
     }
     return [

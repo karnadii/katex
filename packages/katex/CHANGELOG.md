@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased (fork `main`)
+
+- `Math` gains `haloColor`, `haloWidth`, `minShrinkScale` and `cache`, and
+  paints with a semantics label of the source.
+- `MathBoxCache` replaces the global render cache: injectable, LRU, keyed on
+  `(tex, KatexOptions)`.
+- The halo pass is an explicit paint parameter, not painter state.
+- Removed the RaTeX-compatible surface (`KaTeXWidget`, `KaTeXEngine`,
+  `KaTeXDisplayList`, `KaTeXException`, `initKaTeX`, `kaTeXRenderCache`).
+
 ## 1.0.0
 
 Initial release. A Flutter widget that renders LaTeX math using the pure-Dart

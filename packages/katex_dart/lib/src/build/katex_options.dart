@@ -13,11 +13,13 @@ import 'package:katex_dart/src/build/text_run.dart';
 import 'package:katex_dart/src/build/style.dart';
 import 'package:katex_dart/src/parse/parse_error.dart' show ParseError;
 import 'package:katex_dart/src/parse/settings.dart';
+import 'package:meta/meta.dart';
 
 /// User-facing options for rendering a TeX string.
 ///
 /// Pass an instance to `renderToBox`/`renderToSvg`. All fields are optional;
 /// the defaults match KaTeX (inline mode, no color, throw on error).
+@immutable
 class KatexOptions {
   /// Creates render options.
   const KatexOptions({
@@ -34,15 +36,16 @@ class KatexOptions {
     this.startingEquationNumber = 1,
     this.leqno = false,
     this.trust = false,
+    this.preserveInlineTags = false,
   });
 
   /// Whether to typeset as display math (`true`) or inline math (`false`,
   /// the default), mirroring KaTeX's `displayMode`.
   final bool displayMode;
 
-  /// A scale applied to the whole expression (1.0 = normal size). This does
-  /// not change the internal em layout; it is carried for the serializer/
-  /// painter to scale by. Defaults to `1.0`.
+  /// A scale applied by [renderToSvg] only (1.0 = normal size). It does not
+  /// change the em layout of the box tree: Flutter callers size by pixels per
+  /// em at paint time instead. Defaults to `1.0`.
   final double fontSize;
 
   /// An optional base color (CSS color string) applied to the whole
@@ -92,6 +95,14 @@ class KatexOptions {
   /// count for each render.
   final int startingEquationNumber;
 
+  /// Whether inline `\tag` input is tolerated instead of rejected.
+  ///
+  /// KaTeX throws when `\tag` appears outside display mode. A lossless editor
+  /// can set this to keep such documents loadable; the caller is then
+  /// responsible for preserving the dropped `\tag{…}` source verbatim.
+  /// Defaults to `false`, matching KaTeX.
+  final bool preserveInlineTags;
+
   /// Width budget for **automatic line breaking**, in em. `double.infinity`
   /// (the default) never wraps.
   ///
@@ -110,6 +121,99 @@ class KatexOptions {
   /// `Math(softWrap: true)` does this conversion for you.)
   final double maxWidth;
 
+  /// Returns a copy with the given fields replaced.
+  ///
+  /// [color] and [macros] can only be replaced, not cleared; build a fresh
+  /// [KatexOptions] to drop them.
+  KatexOptions copyWith({
+    bool? displayMode,
+    double? fontSize,
+    String? color,
+    Map<String, Object?>? macros,
+    bool? throwOnError,
+    Object? strict,
+    double? minRuleThickness,
+    double? maxSize,
+    TextRunMeasurer? measureTextRun,
+    double? maxWidth,
+    int? startingEquationNumber,
+    bool? leqno,
+    Object? trust,
+    bool? preserveInlineTags,
+  }) => KatexOptions(
+    displayMode: displayMode ?? this.displayMode,
+    fontSize: fontSize ?? this.fontSize,
+    color: color ?? this.color,
+    macros: macros ?? this.macros,
+    throwOnError: throwOnError ?? this.throwOnError,
+    strict: strict ?? this.strict,
+    minRuleThickness: minRuleThickness ?? this.minRuleThickness,
+    maxSize: maxSize ?? this.maxSize,
+    measureTextRun: measureTextRun ?? this.measureTextRun,
+    maxWidth: maxWidth ?? this.maxWidth,
+    startingEquationNumber:
+        startingEquationNumber ?? this.startingEquationNumber,
+    leqno: leqno ?? this.leqno,
+    trust: trust ?? this.trust,
+    preserveInlineTags: preserveInlineTags ?? this.preserveInlineTags,
+  );
+
+  /// Value equality over every field, so options can key a cache.
+  ///
+  /// [macros] is compared by content and [measureTextRun] by identity (a
+  /// top-level or static function is canonical).
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KatexOptions &&
+          displayMode == other.displayMode &&
+          fontSize == other.fontSize &&
+          color == other.color &&
+          _macrosEqual(macros, other.macros) &&
+          throwOnError == other.throwOnError &&
+          strict == other.strict &&
+          minRuleThickness == other.minRuleThickness &&
+          maxSize == other.maxSize &&
+          measureTextRun == other.measureTextRun &&
+          maxWidth == other.maxWidth &&
+          startingEquationNumber == other.startingEquationNumber &&
+          leqno == other.leqno &&
+          trust == other.trust &&
+          preserveInlineTags == other.preserveInlineTags;
+
+  @override
+  int get hashCode => Object.hash(
+    displayMode,
+    fontSize,
+    color,
+    macros == null
+        ? null
+        : Object.hashAllUnordered(
+            macros!.entries.map((e) => Object.hash(e.key, e.value)),
+          ),
+    throwOnError,
+    strict,
+    minRuleThickness,
+    maxSize,
+    measureTextRun,
+    maxWidth,
+    startingEquationNumber,
+    leqno,
+    trust,
+    preserveInlineTags,
+  );
+
+  static bool _macrosEqual(Map<String, Object?>? a, Map<String, Object?>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Maps these options to the internal parser [Settings].
   Settings toSettings() => Settings(
     displayMode: displayMode,
@@ -120,6 +224,7 @@ class KatexOptions {
     strict: strict,
     minRuleThickness: minRuleThickness,
     maxSize: maxSize,
+    preserveInlineTags: preserveInlineTags,
   );
 
   /// Builds the initial build-time [Options] for these render options,
