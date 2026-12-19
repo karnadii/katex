@@ -12,6 +12,7 @@ import 'package:katex_dart/src/build/build_expression.dart';
 import 'package:katex_dart/src/build/katex_options.dart';
 import 'package:katex_dart/src/parse/parse_tree.dart';
 import 'package:katex_dart/src/svg/svg_serializer.dart';
+import 'package:katex_dart/src/symbols/symbols.dart' show Group, Mode, Symbols;
 
 // ---------------------------------------------------------------------------
 // Public exports — the parse tree and box tree models, render options, and
@@ -99,4 +100,18 @@ String renderToSvg(String tex, {KatexOptions? options}) {
   final opts = options ?? const KatexOptions();
   final box = renderToBox(tex, options: opts);
   return serializeBox(box, fontSize: defaultFontSize * opts.fontSize);
+}
+
+/// Returns the [Group] of [symbol] in [mode], or `null` when [symbol] is not a known symbol in that mode.
+///
+/// This is the public way to look up a symbol's group without reaching into the generated symbol table.
+Group? symbolGroup(Mode mode, String symbol) => Symbols.table[mode]?[symbol]?.group;
+
+/// Returns the set of symbol names in [mode] whose [Group] is [group].
+///
+/// The returned set is unmodifiable, and is empty when [mode] has no symbols in [group].
+Set<String> symbolsInGroup(Mode mode, Group group) {
+  final table = Symbols.table[mode];
+  if (table == null) return const <String>{};
+  return Set<String>.unmodifiable(table.entries.where((entry) => entry.value.group == group).map((entry) => entry.key));
 }
