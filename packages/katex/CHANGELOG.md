@@ -2,6 +2,11 @@
 
 ## Unreleased (fork `main`)
 
+- Text in other scripts is shaped as whole words and takes its real width. The
+  letters KaTeX has come from its fonts, the others from
+  `katexTextRunFontFamilies`, then the serif fonts of KaTeX's stylesheet, then
+  the platform. `AnimatedMath` and `mathSpan` measure such text too, and `Math`
+  and `AnimatedMath` lay it out again when a font arrives later, as on the web.
 - `Math` gains `haloColor`, `haloWidth`, `minShrinkScale` and `cache`, and
   paints with a semantics label of the source.
 - `MathBoxCache` replaces the global render cache: injectable, LRU, keyed on

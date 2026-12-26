@@ -162,26 +162,29 @@ class _SvgSerializer {
     }
   }
 
-  // --- Complex-script text run ----------------------------------------------
+  // --- Text run -------------------------------------------------------------
 
   /// Emits a whole shaped run as a single `<text>` element.
   ///
-  /// Unlike [_writeGlyph] this cannot use a glyph outline: the run's script is
-  /// not in the KaTeX fonts, and its letterforms depend on context, so the
-  /// shaping has to be left to the renderer. `direction="rtl"` plus
-  /// `unicode-bidi="bidi-override"` keeps a right-to-left run in logical order.
+  /// Unlike [_writeGlyph] this cannot use glyph outlines: the letters are not
+  /// in the KaTeX fonts and their forms depend on their neighbours, so the
+  /// shaping is left to the renderer. The font list is the one of KaTeX's own
+  /// stylesheet, so the renderer falls back to a system font for the script.
   ///
-  /// No `font-family` is emitted on purpose — the embedded KaTeX faces have no
-  /// coverage here, so the renderer must fall back to a system font that does.
-  /// That means the run will not match the surrounding KaTeX typeface, which is
-  /// the accepted trade-off for showing the text at all.
+  /// The box starts at x = 0, which is where left-to-right text starts and
+  /// where right-to-left text ends.
   void _writeTextRun(TextRunNode node) {
     final size = node.size * fontSize;
+    final families = node.font.family == KatexFontFamily.main
+        ? "${node.font.cssFamily}, 'Times New Roman', serif"
+        : node.font.cssFamily;
     _buf
       ..write('<text x="0" y="0" ')
-      ..write('font-size="${_num(size)}"');
+      ..write('font-family="$families" ')
+      ..write('font-size="${_num(size)}"')
+      ..write(_glyphStyle(node.font.variant));
     if (node.rtl) {
-      _buf.write(' direction="rtl" unicode-bidi="bidi-override"');
+      _buf.write(' direction="rtl" text-anchor="end"');
     }
     _buf
       ..write('>')

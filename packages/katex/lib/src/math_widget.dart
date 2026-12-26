@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:katex/src/math_box_cache.dart';
 import 'package:katex/src/render/box_painter.dart';
+import 'package:katex/src/render/text_run_painter.dart' show watchFontChanges;
 import 'package:katex_dart/katex_dart.dart';
 
 /// The default base font size, in logical pixels per em, used when the caller
@@ -150,6 +151,15 @@ class Math extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Text runs are measured with the platform's fonts.
+    watchFontChanges();
+    return ListenableBuilder(
+      listenable: PaintingBinding.instance.systemFonts,
+      builder: (context, _) => _buildForBudget(context),
+    );
+  }
+
+  Widget _buildForBudget(BuildContext context) {
     if (maxWidth != null) {
       return _buildMath(context, maxWidth);
     }

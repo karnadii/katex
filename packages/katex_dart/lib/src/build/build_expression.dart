@@ -19,6 +19,7 @@ import 'package:katex_dart/src/ast/parse_node.dart' hide KernNode, RuleNode;
 import 'package:katex_dart/src/box/box_node.dart';
 import 'package:katex_dart/src/build/build_common.dart';
 import 'package:katex_dart/src/build/builders/builders.dart' as builders;
+import 'package:katex_dart/src/build/builders/text_run_builder.dart';
 import 'package:katex_dart/src/build/builders/units.dart' show calculateSize;
 import 'package:katex_dart/src/build/line_breaker.dart';
 import 'package:katex_dart/src/build/options.dart';
@@ -177,9 +178,19 @@ List<BoxNode> buildExpression(
   ensureBuildersRegistered();
 
   final groups = <BoxNode>[];
-  for (final node in expression) {
-    groups.add(buildGroup(node, options));
+  var next = 0;
+  void buildUpTo(int end) {
+    for (; next < end; next++) {
+      groups.add(buildGroup(expression[next], options));
+    }
   }
+
+  for (final run in findTextRuns(expression, options)) {
+    buildUpTo(run.start);
+    groups.add(buildTextRun(run, options));
+    next = run.end;
+  }
+  buildUpTo(expression.length);
 
   if (!isRealGroup) {
     return groups;

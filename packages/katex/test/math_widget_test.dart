@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katex/katex.dart';
 import 'package:katex_dart/katex_dart.dart';
@@ -234,6 +235,30 @@ void mathApiCleanupTests() {
               as KatexBoxPainter;
       expect(painter.haloColor, const Color(0xFFFFFFFF));
       expect(painter.haloWidth, 3.0);
+    });
+
+    testWidgets('a font that arrives later lays the formula out again', (
+      tester,
+    ) async {
+      KatexBoxPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint).last).painter!
+              as KatexBoxPainter;
+      await tester.pumpWidget(
+        const MaterialApp(home: Math(r'\text{ไทย}', fontSize: 20)),
+      );
+      final before = painter().root;
+      await tester.pump();
+      expect(painter().root, same(before));
+
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.system.name,
+        SystemChannels.system.codec.encodeMessage(<String, Object?>{
+          'type': 'fontsChange',
+        }),
+        (_) {},
+      );
+      await tester.pump();
+      expect(painter().root, isNot(same(before)));
     });
   });
 }

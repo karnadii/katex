@@ -12,6 +12,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:katex/src/math_widget.dart' show Math, kDefaultMathFontSize;
 import 'package:katex/src/render/box_painter.dart';
+import 'package:katex/src/render/text_run_painter.dart';
 import 'package:katex_dart/katex_dart.dart';
 
 /// A widget that renders a LaTeX math [tex] string with a reveal animation.
@@ -145,6 +146,7 @@ class _AnimatedMathState extends State<AnimatedMath>
   void initState() {
     super.initState();
     _parse();
+    PaintingBinding.instance.systemFonts.addListener(_handleFontsChanged);
     if (widget.controller == null) {
       _internal = AnimationController(vsync: this, duration: _totalDuration());
     }
@@ -165,6 +167,7 @@ class _AnimatedMathState extends State<AnimatedMath>
           displayMode: widget.displayMode,
           color: _toCssColor(widget.color),
           throwOnError: widget.throwOnError,
+          measureTextRun: flutterTextRunMeasurer,
         ),
       );
       _box = box;
@@ -176,6 +179,9 @@ class _AnimatedMathState extends State<AnimatedMath>
       _leafCount = 0;
     }
   }
+
+  /// Text runs are measured with the platform's fonts, so lay out again.
+  void _handleFontsChanged() => setState(_parse);
 
   /// Total reveal duration for the internal controller: `N × stepDuration`
   /// when step-paced (one element per step), else [AnimatedMath.duration].
@@ -257,6 +263,7 @@ class _AnimatedMathState extends State<AnimatedMath>
 
   @override
   void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(_handleFontsChanged);
     _controller.removeStatusListener(_handleStatus);
     _curved.dispose();
     _internal?.dispose();

@@ -34,6 +34,7 @@ import 'package:katex_dart/src/build/builders/supsub_builder.dart'
     show buildSupSub, isCharacterBox;
 import 'package:katex_dart/src/build/options.dart';
 import 'package:katex_dart/src/svg/svg_geometry.g.dart' as geom;
+import 'package:katex_dart/src/types.dart' show Mode;
 
 /// Registers the accent / accentUnder builders into [registry].
 void registerAccentBuilders(Map<String, GroupBuilder> registry) {
@@ -393,7 +394,15 @@ BoxNode _buildAccent(AccentNode group, Options options) {
     // the box tree's VList is left-aligned, so we bake the centering offset
     // into the leading kern: (base.width - accentWidth) / 2 + skew.
     final left = (body.width - accentWidth) / 2 + skew;
-    final accentBody = makeFragment([KernNode(left), accent]);
+    final accentBody = makeFragment([
+      KernNode(left),
+      accent,
+      // The accent has no width of its own (KaTeX's CSS sets it to 0), so `í`
+      // is as wide as `i` and there is no gap in "tích". The circle is the
+      // exception. In math the box still grows with the accent.
+      if (group.mode == Mode.text && group.label != r'\textcircled')
+        KernNode(-left - accentWidth),
+    ]);
 
     final vlist = makeVList(
       positionType: VListPositionType.firstBaseline,
