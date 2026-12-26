@@ -37,11 +37,12 @@ export 'package:katex_dart/src/parse/parse_error.dart' show ParseError;
 // Field types used by public ParseNode constructors (e.g. AtomNode.family and
 // MclassNode.mclass), so callers never have to reach into src/.
 export 'package:katex_dart/src/symbols/symbols.dart' show Group, MathClass;
-// Complex-script (Arabic/Hebrew/…) text runs. A backend that can shape and
-// measure text supplies a `TextRunMeasurer` via `KatexOptions.measureTextRun`
-// so the space reserved for a `TextRunNode` matches what it paints.
+// Text the KaTeX fonts have no glyphs for. A backend that can shape and measure
+// text supplies a `TextRunMeasurer` via `KatexOptions.measureTextRun` so the
+// space reserved for a `TextRunNode` matches what it paints.
 export 'package:katex_dart/src/build/text_run.dart'
     show
+        StyledTextRunMeasurer,
         TextRunMeasurer,
         TextRunMetrics,
         defaultTextRunMeasurer,

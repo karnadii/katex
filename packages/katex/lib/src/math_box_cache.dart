@@ -21,7 +21,7 @@ import 'render/text_run_painter.dart';
 
 /// Builds the [KatexOptions] the Flutter widgets render with.
 ///
-/// Complex-script runs are measured with the same `TextPainter` that paints
+/// Text runs are measured with the same `TextPainter` that paints
 /// them, so the box tree reserves exactly the space they occupy.
 /// [maxWidthEm] is the line-breaking budget in em; `null` never wraps.
 /// [throwOnError] defaults to `false`, like [Math], so a cache warmed with the
@@ -61,10 +61,10 @@ class MathBoxCache {
   /// and caches nothing. With `false`, a parse failure builds KaTeX's red
   /// error box, which is cached like any other tree.
   ///
-  /// The key also covers [katexTextRunFontFamilies], since complex-script runs
-  /// are measured with it.
+  /// The key also covers [katexTextRunFontFamilies] and changes of the
+  /// platform's fonts, since text runs are measured with them.
   BoxNode resolve(String tex, KatexOptions options) {
-    final key = _Key(tex, options, katexTextRunFontFamilies);
+    final key = _Key(tex, options, katexTextRunFontFamilies, fontChanges);
     final hit = _entries.remove(key);
     if (hit != null) {
       _entries[key] = hit;
@@ -85,11 +85,12 @@ class MathBoxCache {
 }
 
 class _Key {
-  const _Key(this.tex, this.options, this.fontFamilies);
+  const _Key(this.tex, this.options, this.fontFamilies, this.fontChanges);
 
   final String tex;
   final KatexOptions options;
   final List<String> fontFamilies;
+  final int fontChanges;
 
   _Key snapshot() {
     final macros = options.macros;
@@ -99,6 +100,7 @@ class _Key {
           ? options
           : options.copyWith(macros: Map<String, Object?>.of(macros)),
       List<String>.of(fontFamilies),
+      fontChanges,
     );
   }
 
@@ -107,10 +109,12 @@ class _Key {
       other is _Key &&
       tex == other.tex &&
       options == other.options &&
+      fontChanges == other.fontChanges &&
       _listEquals(fontFamilies, other.fontFamilies);
 
   @override
-  int get hashCode => Object.hash(tex, options, Object.hashAll(fontFamilies));
+  int get hashCode =>
+      Object.hash(tex, options, Object.hashAll(fontFamilies), fontChanges);
 
   static bool _listEquals(List<String> a, List<String> b) {
     if (a.length != b.length) return false;

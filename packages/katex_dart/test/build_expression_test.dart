@@ -262,93 +262,219 @@ void main() {
     });
   });
 
-  // Complex scripts (Arabic, Hebrew, …) inside `\text{}`.
+  // Text the KaTeX fonts have no glyphs for.
   //
-  // These have no KaTeX font metrics, so before TextRunNode existed every one
-  // of their characters built to nothing and the word vanished entirely. They
-  // also cannot be fixed by supplying fallback metrics: Arabic is cursive and
-  // right-to-left, so one box per character at a precomputed x yields isolated
-  // letterforms in reversed order. The whole word has to reach the backend as
-  // a single string for the platform to shape and reorder it.
-  group('complex-script text runs', () {
+  // KaTeX only guesses a size for such characters and leaves the rest to the
+  // browser, which gets neighbouring characters as one string
+  // (`buildCommon.tryCombineChars`). One box per character at the guessed width
+  // puts them apart or on top of each other and rules out joined Arabic letters,
+  // Devanagari conjuncts and stacked Thai marks. The whole word has to reach the
+  // backend as a single string.
+  group('text runs', () {
     List<TextRunNode> runs(BoxNode root) =>
         _flatten(root).whereType<TextRunNode>().toList();
+    List<String> texts(String tex) => [
+      for (final run in runs(renderToBox(tex))) run.text,
+    ];
+    String glyphs(String tex) => [
+      for (final glyph in _flatten(renderToBox(tex)).whereType<GlyphNode>())
+        glyph.text,
+    ].join().replaceAll('\u00a0', ' ');
 
-    test('an Arabic word becomes ONE run holding the whole word', () {
-      final found = runs(renderToBox(r'\text{مرة}'));
-      expect(
-        found,
-        hasLength(1),
-        reason: 'must not split into per-character runs',
-      );
-      expect(found.single.text, 'مرة');
-      expect(found.single.rtl, isTrue);
-      // The old failure mode was silent disappearance; a real advance proves
-      // the run is actually reserved space in the layout.
-      expect(found.single.width, greaterThan(0));
-    });
+    // Words of the scripts and Latin letters KaTeX has no glyphs for.
+    for (final word in [
+      'площадь', 'εμβαδόν', 'ƙƴɓɗ', 'łąę', 'ệ', '넓이', 'えんの', '漢字', //
+      'क्षेत्रफल', 'ਚੱਕਰ', 'বৃত্তের', 'வட்டம்', 'వృత్త', 'พื้นที่', 'ເນື້ອທີ່',
+      'ផ្ទៃក្រឡា', 'စက်ဝိုင်း', 'ᮃᮊ᮪ᮞᮛ', 'ꦲꦏ꧀ꦱꦫ', 'ᬅᬓ᭄ᬱᬭ', 'مساحة', 'שטח', '😊',
+    ]) {
+      test('$word is one run with room for it', () {
+        final run = runs(renderToBox('\\text{$word}')).single;
+        expect(run.text, word);
+        expect(run.width, greaterThan(0.2 * word.runes.length));
+        expect(run.height, greaterThan(0.4));
+      });
+    }
 
-    test('Hebrew is handled the same way', () {
-      final found = runs(renderToBox(r'\text{שלום}'));
-      expect(found, hasLength(1));
-      expect(found.single.text, 'שלום');
-      expect(found.single.rtl, isTrue);
-    });
-
-    test('the run does not swallow neighbouring Latin', () {
-      // `\text{ مرة }n` — the reported case. The Arabic must form its own run
-      // and leave the surrounding spaces and `n` as ordinary glyphs.
-      final root = renderToBox(r'\text{ مرة }');
-      final found = runs(root);
-      expect(found, hasLength(1));
-      expect(found.single.text, 'مرة');
-      expect(
-        _flatten(root).whereType<GlyphNode>(),
-        isNotEmpty,
-        reason: 'the surrounding spaces still build as glyphs',
-      );
-    });
-
-    test('two words separated by Latin produce two runs', () {
-      final found = runs(renderToBox(r'\text{مرة a كتاب}'));
-      expect(found, hasLength(2));
-      expect(found.map((r) => r.text), ['مرة', 'كتاب']);
-    });
-
-    test('scripts KaTeX already handles are untouched', () {
-      // Latin, accented Latin, Greek, Cyrillic and CJK all keep the per-glyph
-      // path, so this change cannot regress anything that renders today.
-      for (final tex in <String>[
+    test('letters KaTeX has stay glyphs', () {
+      for (final tex in [
         r'\text{abc}',
         r'\text{café}',
-        r'\text{дом}',
-        r'\text{漢字}',
+        r'\text{Δ and ΔΣ}',
+        r"\text{``a'' -- b}",
+        r'\text{\textdegree\S}',
         r'\alpha+\beta',
+        'αβ',
       ]) {
-        expect(runs(renderToBox(tex)), isEmpty, reason: tex);
+        expect(texts(tex), isEmpty, reason: tex);
       }
     });
 
-    test('the measurer supplies the run dimensions', () {
-      const metrics = TextRunMetrics(width: 7, height: 3, depth: 2);
-      final root = renderToBox(
-        r'\text{مرة}',
-        options: const KatexOptions(measureTextRun: _fixedMeasurer),
-      );
-      final run = runs(root).single;
-      expect(run.width, closeTo(metrics.width, 1e-9));
-      expect(run.height, closeTo(metrics.height, 1e-9));
-      expect(run.depth, closeTo(metrics.depth, 1e-9));
-      // The run's box must actually drive the enclosing layout.
-      expect(root.width, greaterThanOrEqualTo(metrics.width));
+    test('only the letters KaTeX lacks leave a Latin word', () {
+      expect(texts(r'\text{koła}'), ['ł']);
+      expect(glyphs(r'\text{koła}'), 'koa');
     });
 
-    test('SVG emits the run as one rtl <text> element', () {
-      final svg = renderToSvg(r'\text{مرة}');
-      expect(svg, contains('مرة'));
-      expect(svg, contains('direction="rtl"'));
-      // One element, not one per character.
-      expect(RegExp('<text').allMatches(svg).length, 1);
+    test('a word is not set in two fonts', () {
+      // KaTeX has a gamma and a delta among the capitals, but no lower case.
+      expect(texts(r'\text{Γραμμή ΑΔΒ}'), ['Γραμμή', 'ΑΔΒ']);
+    });
+
+    test('spaces, digits and punctuation between words stay glyphs', () {
+      expect(texts(r'\text{дом 12, сад}'), ['дом', 'сад']);
+      expect(glyphs(r'\text{дом 12, сад}'), ' 12, ');
+    });
+
+    test('it works in every group that holds text', () {
+      for (final tex in [
+        'ไทย',
+        r'\textbf{ไทย}',
+        r'\text{\textit{ไทย}}',
+        r'\text{\color{red}{ไทย}}',
+        r'\hbox{ไทย}',
+        r'\frac{\text{ไทย}}{2}',
+        r'x_{\text{ไทย}}',
+      ]) {
+        expect(texts(tex), ['ไทย'], reason: tex);
+      }
+    });
+
+    test('a run in a script is as small as the script', () {
+      final run = runs(renderToBox(r'x_{\text{ไทย}}')).single;
+      final full = runs(renderToBox(r'\text{ไทย}')).single;
+      expect(run.size, lessThan(1));
+      expect(run.width, closeTo(full.width * run.size, 1e-9));
+    });
+
+    group('right to left', () {
+      test('a whole sentence is one run', () {
+        final run = runs(renderToBox(r'\text{مساحة الدائرة}')).single;
+        expect(run.text, 'مساحة الدائرة');
+        expect(run.rtl, isTrue);
+      });
+
+      test('Latin letters, digits and accents inside it keep their place', () {
+        // Which side a word goes to is decided over the whole text.
+        final run = runs(renderToBox(r'\text{שטח café 12, מעגל}')).single;
+        expect(run.text, 'שטח cafe\u0301 12, מעגל');
+        expect(run.rtl, isTrue);
+      });
+
+      test('the first letter sets the direction', () {
+        final run = runs(renderToBox(r'\text{(1) area שטח}')).single;
+        expect(run.text, '(1) area שטח');
+        expect(run.rtl, isFalse);
+      });
+
+      test('outer spaces stay outside', () {
+        final root = renderToBox(r'\text{ مرة }');
+        expect(runs(root).single.text, 'مرة');
+        expect(_flatten(root).whereType<GlyphNode>(), hasLength(2));
+      });
+    });
+
+    group('sources', () {
+      BoxNode tagged(List<String> letters) => renderNodesToBox([
+        for (final (i, letter) in letters.indexed)
+          HtmlNode(
+            mode: Mode.text,
+            attributes: {'id': 'n$i'},
+            body: [TextOrdNode(mode: Mode.text, text: letter)],
+          ),
+      ]);
+
+      test('letters with an id still share a run', () {
+        final run = runs(tagged(['वृ', 'त्त'])).single;
+        expect(run.text, 'वृत्त');
+        expect(
+          [for (final s in run.sources) (s.sourceId, s.start, s.end)],
+          [('n0', 0, 2), ('n1', 2, 5)],
+        );
+      });
+
+      test('a run as wide as its untagged text', () {
+        expect(
+          tagged(['ไ', 'ท', 'ย']).width,
+          closeTo(renderToBox(r'\text{ไทย}').width, 1e-9),
+        );
+      });
+
+      test('text without ids has none', () {
+        expect(runs(renderToBox(r'\text{ไทย}')).single.sources, isEmpty);
+      });
+    });
+
+    group('measuring', () {
+      test('the measurer supplies the run dimensions', () {
+        const metrics = TextRunMetrics(width: 7, height: 3, depth: 2);
+        final root = renderToBox(
+          r'\text{مرة}',
+          options: const KatexOptions(measureTextRun: _fixedMeasurer),
+        );
+        final run = runs(root).single;
+        expect(run.width, closeTo(metrics.width, 1e-9));
+        expect(run.height, closeTo(metrics.height, 1e-9));
+        expect(run.depth, closeTo(metrics.depth, 1e-9));
+        // The run's box must actually drive the enclosing layout.
+        expect(root.width, greaterThanOrEqualTo(metrics.width));
+      });
+
+      test('a measurer that asks for the font gets it', () {
+        final seen = <String>[];
+        TextRunMetrics measure(String text, {KatexFont? font}) {
+          seen.add('$text ${font?.fontName}');
+          return defaultTextRunMeasurer(text);
+        }
+
+        renderToBox(
+          r'\text{א}\textbf{ב}\textsf{ג}\texttt{ד}\textit{\textbf{\textsf{ה}}}',
+          options: KatexOptions(measureTextRun: measure),
+        );
+        expect(seen, [
+          'א Main-Regular',
+          'ב Main-Bold',
+          'ג SansSerif-Regular',
+          'ד Typewriter-Regular',
+          'ה Main-Regular',
+        ]);
+      });
+
+      test('marks and joiners take no width of their own', () {
+        double width(String text) => defaultTextRunMeasurer(text).width;
+        expect(width('พื้'), width('พ'));
+        expect(width('न्\u200d'), width('न'));
+      });
+
+      test('a capital with an accent is taller than one without', () {
+        double height(String text) => defaultTextRunMeasurer(text).height;
+        for (final (accented, plain) in [('Й', 'И'), ('Ế', 'ế'), ('Ἀ', 'ἀ')]) {
+          expect(height(accented), greaterThan(height(plain)));
+        }
+      });
+
+      test('letters with marks are taller or deeper', () {
+        final plain = defaultTextRunMeasurer('ก');
+        final marked = defaultTextRunMeasurer('กี่');
+        expect(marked.height, greaterThan(plain.height));
+        expect(
+          defaultTextRunMeasurer('ꦏꦿ').depth,
+          greaterThan(defaultTextRunMeasurer('ꦏ').depth),
+        );
+      });
+    });
+
+    group('SVG', () {
+      test('a run is one <text> element', () {
+        final svg = renderToSvg(r'\text{مرة}');
+        expect(svg, contains('مرة'));
+        expect(svg, contains('direction="rtl"'));
+        expect(RegExp('<text').allMatches(svg).length, 1);
+      });
+
+      test('the letters KaTeX has come from its font', () {
+        final svg = renderToSvg(r'\textbf{שטח ABC}');
+        expect(svg, contains('KaTeX_Main'));
+        expect(svg, contains('font-weight="bold"'));
+      });
     });
   });
   // Column alignment (`col-align-{l,c,r}`).

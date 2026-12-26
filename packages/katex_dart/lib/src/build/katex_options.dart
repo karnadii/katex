@@ -69,7 +69,7 @@ class KatexOptions {
   /// Cap on user-specified sizes in em, mirroring KaTeX's `maxSize`.
   final double maxSize;
 
-  /// Measures a complex-script text run (Arabic, Hebrew, …) so the builder can
+  /// Measures text the KaTeX fonts have no glyphs for, so the builder can
   /// reserve the right space for it. Defaults to [defaultTextRunMeasurer], a
   /// rough estimate; the Flutter widget supplies a `TextPainter`-backed
   /// measurer so the reserved space matches what it paints.

@@ -479,14 +479,13 @@ class KatexBoxPainter extends CustomPainter {
     }
   }
 
-  // --- Complex-script text run ----------------------------------------------
+  // --- Text run -------------------------------------------------------------
 
   /// Paints a whole [TextRunNode] in one `TextPainter` call.
   ///
-  /// This is the point of the node: Arabic and Hebrew need contextual shaping
-  /// and bidi reordering, which only work on a complete string. Handing the
-  /// run to Flutter's text engine gets both, plus the system font fallback the
-  /// KaTeX faces cannot provide for these scripts.
+  /// This is the point of the node: shaping, bidi reordering and real widths
+  /// need the complete string. Handing the run to Flutter's text engine gets
+  /// them all, plus the system font fallback for letters KaTeX lacks.
   void _paintTextRun(
     Canvas canvas,
     TextRunNode node,
@@ -500,6 +499,7 @@ class KatexBoxPainter extends CustomPainter {
       node.size * fontSize,
       color: currentColor,
       rtl: node.rtl,
+      font: node.font,
       foreground: pass == _PaintPass.halo
           ? (Paint()
               ..style = PaintingStyle.stroke
@@ -510,7 +510,9 @@ class KatexBoxPainter extends CustomPainter {
     );
     // Place the run on the baseline, matching the glyph path.
     final ascent = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    tp.paint(canvas, Offset(x, baselineY - ascent));
+    tp
+      ..paint(canvas, Offset(x, baselineY - ascent))
+      ..dispose();
   }
 
   // --- Image (\includegraphics) ---------------------------------------------

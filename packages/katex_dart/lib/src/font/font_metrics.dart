@@ -284,6 +284,13 @@ bool supportedCodepoint(int codepoint) {
   return false;
 }
 
+/// Whether the KaTeX font file [font] has a glyph of its own for [codepoint].
+///
+/// [getCharacterMetrics] also answers for characters it only has a lookalike
+/// or an average size for; those have no glyph to draw.
+bool hasGlyph(int codepoint, String font) =>
+    fontMetricsData[font]?.containsKey(codepoint) ?? false;
+
 /// Looks up per-glyph metrics for [character] (a full string; the first
 /// code unit is used, matching KaTeX's `charCodeAt(0)`) in the font named
 /// [font] (e.g. `Main-Regular`), in the given [mode].

@@ -140,27 +140,18 @@ void main() {
         Options.initial(),
         isRealGroup: true,
       );
-      final glyphs = <GlyphNode>[];
-      void walk(BoxNode node) {
-        if (node is GlyphNode) {
-          glyphs.add(node);
-          return;
-        }
-        final children = switch (node) {
-          HBox(:final children) => children,
-          SpanNode(:final children) => children,
-          _ => const <BoxNode>[],
-        };
-        for (final child in children) {
-          walk(child);
-        }
-      }
+      // KaTeX has no such glyph, so the character is a text run of its own.
+      final run = (built.single as SpanNode).children.single as TextRunNode;
+      expect(run.text.runes, [0x1F60A]);
 
-      for (final box in built) {
-        walk(box);
-      }
-      expect(glyphs, hasLength(1));
-      expect(glyphs.single.codepoint, 0x1F60A);
+      expect(
+        missingMetricsGlyph(
+          value: '😊',
+          fontName: 'Main-Regular',
+          mode: Mode.text,
+        ).codepoint,
+        0x1F60A,
+      );
     });
   });
 

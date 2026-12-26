@@ -642,18 +642,16 @@ class ImageNode extends BoxNode {
 /// A whole string of text drawn as ONE shaped run, rather than one
 /// [GlyphNode] per character.
 ///
-/// This exists for complex scripts — Arabic, Hebrew, and anything else the
-/// KaTeX fonts have no metrics for. Those scripts cannot be rendered a
-/// character at a time: Arabic letters join contextually and run right to
-/// left, so the per-glyph model (one box per character, placed at a
-/// precomputed x) produces disconnected letterforms in the wrong order. Worse,
-/// before this node existed such characters resolved to no metrics at all and
-/// were dropped, so the text simply vanished.
+/// This holds the text that the KaTeX fonts have no glyphs for: every script
+/// but Latin, and some Latin letters. Placed one by one at guessed widths such
+/// letters stand apart or on top of each other, and most scripts need more
+/// than widths: Arabic letters join and run right to left, Indic consonants
+/// form conjuncts, Thai marks stack on their letter.
 ///
 /// A backend that can shape text renders [text] in one call — Flutter's
 /// `TextPainter`, or an SVG `<text>` element — letting the platform handle
-/// shaping and bidi. Backends therefore need a font covering the script;
-/// KaTeX's own fonts do not, so this deliberately falls back to whatever the
+/// shaping and bidi. The letters KaTeX has come from [font]; for the others
+/// the backend needs a font covering the script, which is whatever the
 /// platform provides.
 ///
 /// The dimensions are supplied by whoever built the node (see
@@ -670,6 +668,8 @@ class TextRunNode extends BoxNode {
     required this.depth,
     this.size = 1.0,
     this.rtl = false,
+    this.font = const KatexFont(KatexFontFamily.main, KatexFontVariant.regular),
+    this.sources = const [],
   });
 
   /// The full string to shape and draw as one unit.
@@ -680,6 +680,16 @@ class TextRunNode extends BoxNode {
 
   /// Whether the run's base direction is right-to-left.
   final bool rtl;
+
+  /// The font for the characters of [text] that KaTeX has glyphs for.
+  final KatexFont font;
+
+  /// The parts of [text] that carry a source identity, in text order.
+  ///
+  /// The counterpart of [SpanNode.sourceId] for characters that are drawn
+  /// together and so have no box of their own. An editor asks its text engine
+  /// where each part ended up. Empty when no character had an id.
+  final List<TextRunSource> sources;
 
   @override
   final double width;
@@ -692,6 +702,25 @@ class TextRunNode extends BoxNode {
 
   @override
   String toString() => 'TextRunNode("$text", rtl: $rtl, $_dims)';
+}
+
+/// A part of a [TextRunNode] that came from an atom with a source identity.
+@immutable
+class TextRunSource {
+  /// Ties the UTF-16 range from [start] to [end] of a run to [sourceId].
+  const TextRunSource(this.sourceId, this.start, this.end);
+
+  /// The identity, as in [SpanNode.sourceId].
+  final Object sourceId;
+
+  /// Where the part starts in [TextRunNode.text], in UTF-16 code units.
+  final int start;
+
+  /// Where the part ends in [TextRunNode.text], in UTF-16 code units.
+  final int end;
+
+  @override
+  String toString() => 'TextRunSource($sourceId, $start, $end)';
 }
 
 /// A wrapper node carrying presentation metadata (color, classes, sizing).

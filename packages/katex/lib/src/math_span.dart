@@ -23,6 +23,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:katex/src/render/box_painter.dart';
+import 'package:katex/src/render/text_run_painter.dart';
 import 'package:katex_dart/katex_dart.dart';
 
 /// An inline math [InlineSpan] for use inside `Text.rich` / `RichText`.
@@ -42,7 +43,13 @@ InlineSpan mathSpan(
 }) {
   final BoxNode box;
   try {
-    box = renderToBox(tex, options: KatexOptions(displayMode: displayMode));
+    box = renderToBox(
+      tex,
+      options: KatexOptions(
+        displayMode: displayMode,
+        measureTextRun: flutterTextRunMeasurer,
+      ),
+    );
   } on Object catch (e) {
     if (onError != null) return onError(e);
     return TextSpan(

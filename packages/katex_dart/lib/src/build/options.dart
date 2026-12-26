@@ -160,7 +160,7 @@ class Options {
   /// The minimum rule (bar) thickness.
   final double minRuleThickness;
 
-  /// Measures a complex-script text run (see `TextRunNode`). Defaults to
+  /// Measures a text run (see `TextRunNode`). Defaults to
   /// [defaultTextRunMeasurer]; a backend able to shape text should supply its
   /// own so the reserved space matches what it draws.
   final TextRunMeasurer measureTextRun;

@@ -275,16 +275,14 @@ void main() {
     );
   });
 
-  // Complex-script runs (Arabic, Hebrew, …) are painted as one shaped string
-  // rather than per glyph, because those scripts need contextual joining and
-  // bidi reordering that the per-box model cannot express.
+  // Text without KaTeX glyphs is painted as one shaped string rather than per
+  // glyph, because the per-box model cannot join letters, stack marks or
+  // reorder right-to-left text.
   //
   // Note these tests do NOT assert glyph shapes: flutter_test has no system
-  // font fallback, so an unstyled run rasterises as tofu here. Shaping is
-  // verified by rendering with a real Arabic font registered (see
-  // `katexTextRunFontFamilies`); what is asserted here is the wiring —
-  // measurement, layout and that the run reaches the canvas.
-  group('complex-script text runs', () {
+  // font fallback, so an unstyled run rasterises as tofu here. What is asserted
+  // is the wiring — measurement, layout and that the run reaches the canvas.
+  group('text runs', () {
     test('the Flutter measurer reports a real advance', () {
       final metrics = flutterTextRunMeasurer('مرة');
       expect(metrics.width, greaterThan(0));
@@ -293,6 +291,37 @@ void main() {
       // the Flutter measurer is that it reflects actual shaped text.
       expect(metrics.width.isFinite, isTrue);
       expect(metrics.depth, greaterThanOrEqualTo(0));
+    });
+
+    test('a run is painted as wide as it was measured', () {
+      const text = 'площадь';
+      const font = KatexFont(KatexFontFamily.main, KatexFontVariant.bold);
+      expect(
+        buildTextRunPainter(text, 200, font: font).width / 200,
+        closeTo(flutterTextRunMeasurer(text, font: font).width, 0.01),
+      );
+    });
+
+    test('the letters KaTeX has come from its font', () {
+      final style = buildTextRunPainter(
+        'א',
+        40,
+        font: const KatexFont(KatexFontFamily.main, KatexFontVariant.bold),
+      ).text!.style!;
+      // Flutter thickens the upright letters like those of the other fonts.
+      expect(style.fontFamily, 'packages/katex/KaTeX_Main-Regular');
+      expect(style.fontWeight, FontWeight.w700);
+      expect(style.fontFamilyFallback, ['Times New Roman', 'serif']);
+    });
+
+    test('the fonts of the app come before those of the platform', () {
+      final before = katexTextRunFontFamilies;
+      addTearDown(() => katexTextRunFontFamilies = before);
+      katexTextRunFontFamilies = ['Noto Sans Javanese'];
+      expect(
+        buildTextRunPainter('ꦲ', 40).text!.style!.fontFamilyFallback!.first,
+        'Noto Sans Javanese',
+      );
     });
 
     test('an rtl run lays out right-to-left', () {
