@@ -724,6 +724,20 @@ void main() {
       expect(caret.first.italic, 0, reason: 'accent italic is zeroed');
     });
 
+    test('an accent does not make a letter of the text wider', () {
+      double width(String text) => renderToBox('\\text{$text}').width;
+      for (final (accented, plain) in [
+        ('í', 'i'),
+        ('ï', 'i'),
+        ('ấ', 'a'),
+        (r"\'l", 'l'),
+        (r'\c{s}', 's'),
+        ('tích', 'tich'),
+      ]) {
+        expect(width(accented), closeTo(width(plain), 1e-9), reason: accented);
+      }
+    });
+
     test(r'\hat{x} centers the accent over the base', () {
       final root = renderToBox(r'\hat{x}');
       // Find the accent VList and the leading centering kern before the `^`.

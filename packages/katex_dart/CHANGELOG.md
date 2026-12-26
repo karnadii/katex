@@ -14,6 +14,8 @@
   and `ɓ`, and emoji. Right-to-left text is one run with the Latin words and
   numbers inside it, so its words come in the right order. Letters KaTeX has
   are built as before.
+- An accented letter in text is as wide as the letter, as in KaTeX. There was a
+  gap after `í`, `ì`, `ï` and `ĺ`.
 - `TextRunNode.font` is the KaTeX font for the letters it has, and
   `TextRunNode.sources` ties parts of the run to their `\htmlId`.
   `StyledTextRunMeasurer` is a `TextRunMeasurer` that is told the font.
