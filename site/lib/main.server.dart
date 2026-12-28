@@ -20,7 +20,7 @@ import 'main.server.options.dart';
 /// GitHub Pages build overrides it via `jaspr build --dart-define=BASE_HREF=/katex/`
 /// so every relative asset URL (client JS/CSS, vendored KaTeX, and the embedded
 /// Flutter engine + canvaskit + fonts, which all resolve against `document.baseURI`)
-/// loads correctly under the `orestesgaolin.github.io/katex/` sub-path.
+/// loads correctly under the `karnadii.github.io/katex/` sub-path.
 const String _baseHref = String.fromEnvironment('BASE_HREF', defaultValue: '/');
 
 void main() {
@@ -39,7 +39,7 @@ void main() {
         // Flutter engine bootstrap (defines window._flutter). jaspr_flutter_embed
         // does NOT auto-inject this — it must be included explicitly, or every
         // FlutterEmbedView throws "Unexpected null value" (flutter!.loader! is
-        // null) and the katex_flutter column stays blank.
+        // null) and the flutter_katex column stays blank.
         script(src: 'flutter_bootstrap.js', async: true),
       ],
       styles: [

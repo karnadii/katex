@@ -1,4 +1,4 @@
-/// Shared sizing for the `katex_flutter` cells.
+/// Shared sizing for the `flutter_katex` cells.
 ///
 /// The embedded Flutter view paints into a CanvasKit surface whose height is
 /// driven by the *content* Flutter lays out, anchored at the top of the view.
@@ -14,7 +14,7 @@
 /// view's `minHeight` so the grid row is never shorter than the math.
 library;
 
-import 'package:katex_dart/katex_dart.dart';
+import 'package:katex_layout/katex_layout.dart';
 
 /// Logical px per em — must match `MathCell._kEmPx` (the KaTeX-JS scale,
 /// `1.21em × 16px` browser default).

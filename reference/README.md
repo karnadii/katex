@@ -57,8 +57,8 @@ KaTeX's CSS is **inlined** into the page (see note below) and its `@font-face` r
 rewritten to load the bundled fonts from `node_modules/katex/dist/fonts/` directly — so
 rendering is offline and uses the exact KaTeX fonts, not a browser fallback.
 
-These PNGs are the golden images for the SVG pixel-diff tests (`packages/katex`) and the
-Flutter `matchesGoldenFile` tests (`packages/katex_flutter`).
+These PNGs are the golden images for the SVG pixel-diff tests (`packages/katex_layout`) and the
+Flutter `matchesGoldenFile` tests (`packages/flutter_katex`).
 
 ### `fixtures/metrics/<id>.json` — numeric ground truth
 

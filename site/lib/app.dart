@@ -2,7 +2,7 @@
 ///
 /// Layout: a header, a legend, then for every category a heading followed by the
 /// comparison rows. Each row is a 4-column grid —
-/// **TeX source | KaTeX JS | katex Dart SVG | katex_flutter** — so all four
+/// **TeX source | KaTeX JS | katex Dart SVG | flutter_katex** — so all four
 /// renderers sit side by side for the same expression. The Flutter cell is a
 /// per-row lazy `<iframe>` running its own single-view engine (see
 /// `comparison_row.dart` / README for why per-row, not one multi-view engine).
@@ -34,7 +34,7 @@ class App extends StatelessComponent {
           h1([.text('KaTeX renderer comparison')]),
           a(
             classes: 'gh-link',
-            href: 'https://github.com/orestesgaolin/katex',
+            href: 'https://github.com/karnadii/katex',
             attributes: const {'target': '_blank', 'rel': 'noopener noreferrer'},
             [.text('GitHub ↗')],
           ),
@@ -129,7 +129,7 @@ class App extends StatelessComponent {
         p([
           .text(
             'Each row renders the same TeX three ways — KaTeX JS '
-            '(ground truth), katex Dart → SVG, and katex_flutter — so any '
+            '(ground truth), katex Dart → SVG, and flutter_katex — so any '
             'divergence is visible at a glance.',
           ),
         ]),

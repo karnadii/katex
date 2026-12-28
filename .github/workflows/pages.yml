@@ -2,7 +2,7 @@ name: Deploy comparison site to GitHub Pages
 
 # Builds the Jaspr static site (with embedded Flutter) and publishes it to
 # GitHub Pages. The site is served from a PROJECT page at
-# https://orestesgaolin.github.io/katex/, i.e. under the "/katex/" sub-path,
+# https://karnadii.github.io/katex/, i.e. under the "/katex/" sub-path,
 # so the build sets <base href="/katex/"> via --dart-define=BASE_HREF.
 
 on:

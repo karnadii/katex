@@ -1,4 +1,4 @@
-/// Builds the embedded `katex_flutter` widget — web-only, stubbed on the server
+/// Builds the embedded `flutter_katex` widget — web-only, stubbed on the server
 /// so the static prerender never imports `package:flutter`.
 library;
 

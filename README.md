@@ -5,21 +5,21 @@ Flutter** (CLI / server / web / SSR) via a backend-agnostic **box tree** + SVG s
 and as a **Flutter widget** that paints the same box tree.
 
 **🔎 Live demo:** <https://orestesgaolin.github.io/katex/> — every expression rendered three
-ways side by side (KaTeX JS · katex Dart→SVG · katex_flutter), with a live editor.
+ways side by side (KaTeX JS · katex Dart→SVG · flutter_katex), with a live editor.
 
 > Status: **in active development.** See [`PLAN.md`](PLAN.md) for the architecture and
 > [`tickets/BOARD.md`](tickets/BOARD.md) for live progress.
 >
-> **pub.dev note:** the names `katex` and `katex_flutter` are already taken on pub.dev, so
+> **pub.dev note:** the names `katex` and `flutter_katex` are already taken on pub.dev, so
 > these packages are currently unpublished (`publish_to: none`). Publishing would require a
-> rename (e.g. `katex_dart`).
+> rename (e.g. `katex_layout`).
 
 ## Packages
 
 | Package         | Path                                               | Description                                           |
 | --------------- | -------------------------------------------------- | ----------------------------------------------------- |
 | `katex`         | [`packages/katex`](packages/katex)                 | Pure Dart, zero Flutter dep. Parser → box tree → SVG. |
-| `katex_flutter` | [`packages/katex_flutter`](packages/katex_flutter) | Flutter widget painting the box tree.                 |
+| `flutter_katex` | [`packages/flutter_katex`](packages/flutter_katex) | Flutter widget painting the box tree.                 |
 
 ## Reference oracle
 
@@ -46,7 +46,7 @@ community fork [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork)
 analog: like this project, **their TeX parser is a Dart port of KaTeX's parser**. The two diverge in
 _how they render_, which is the main reason this project exists.
 
-|                                   | flutter_math(\_fork)                                                                                                      | this project (`katex` + `katex_flutter`)                                                                            |
+|                                   | flutter_math(\_fork)                                                                                                      | this project (`katex` + `flutter_katex`)                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | TeX parser                        | KaTeX parser ported to Dart                                                                                               | KaTeX parser freshly ported to Dart                                                                                 |
 | Layout / rendering                | KaTeX layout reimplemented directly on Flutter **`RenderObject`s**                                                        | KaTeX layout ported to a **backend-agnostic box tree**, then SVG _or_ a Flutter painter                             |

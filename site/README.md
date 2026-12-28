@@ -5,13 +5,13 @@ comparison gallery **four columns per row, side by side**, so divergences
 (spacing, delimiters, accents, fonts) are obvious at a glance. Each row is:
 
 ```
-TeX source | KaTeX JS | katex Dart → SVG | katex_flutter
+TeX source | KaTeX JS | katex Dart → SVG | flutter_katex
 ```
 
 1. **TeX source** — the LaTeX input (with `display` / `approx` badges).
 2. **KaTeX JS** — the original `katex.min.js`, rendered in the browser. Ground truth.
 3. **`katex` (pure Dart) → SVG** — `renderToSvg(tex)` output, inlined as `<svg>`.
-4. **`katex_flutter`** — the `Math` widget, embedded with **`jaspr_flutter_embed`**
+4. **`flutter_katex`** — the `Math` widget, embedded with **`jaspr_flutter_embed`**
    (one shared Flutter engine, one embedded view per cell).
 
 ## Quick start
@@ -24,11 +24,11 @@ jaspr serve          # dev server → http://localhost:8080
 
 Open <http://localhost:8080> **in a real browser**. The KaTeX-JS column hydrates
 client-side; the Dart-SVG column is pre-rendered at build time; the
-katex_flutter column boots one Flutter engine (CanvasKit/WASM) and mounts a view
+flutter_katex column boots one Flutter engine (CanvasKit/WASM) and mounts a view
 per cell.
 
 > The Flutter engine needs a live browser with WebGL/CanvasKit, so the
-> katex_flutter column only renders when the site is *served* and opened in a
+> flutter_katex column only renders when the site is *served* and opened in a
 > real browser — a headless screenshot or `file://` open will not boot it.
 
 Static build:
@@ -46,7 +46,7 @@ jaspr build          # → build/jaspr/  (includes the compiled Flutter engine)
 The site is published to GitHub Pages by
 [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) on every push to
 `main` that touches `site/**` or `packages/**` (and via **Run workflow**). It is
-served from a **project** page at <https://orestesgaolin.github.io/katex/>, i.e.
+served from a **project** page at <https://karnadii.github.io/katex/>, i.e.
 under the `/katex/` sub-path.
 
 **One-time setup:** in the GitHub repo, go to **Settings → Pages → Build and
@@ -93,7 +93,7 @@ loaded under `/katex/`).
 | TeX source | — | Plain text + badges in `lib/components/comparison_row.dart`. |
 | KaTeX JS | vendored `katex.min.js` | `@client` component (`lib/components/katex_js.dart`) calls `katex.render(tex, host, {displayMode, throwOnError:false})` on hydrate via `js_interop`. |
 | katex Dart SVG | `package:katex` (path dep) | `lib/components/dart_svg.dart` calls `renderToSvg(tex)` **at build time** (static mode) and inlines the `<svg>` with `RawText`. No client JS. |
-| katex_flutter | `package:katex_flutter` + `jaspr_flutter_embed` | `@client` `FlutterCell` (`lib/components/flutter_cell.dart`) renders `FlutterEmbedView(widget: MathCell(tex, …))`. One shared engine, one view per cell. |
+| flutter_katex | `package:flutter_katex` + `jaspr_flutter_embed` | `@client` `FlutterCell` (`lib/components/flutter_cell.dart`) renders `FlutterEmbedView(widget: MathCell(tex, …))`. One shared engine, one view per cell. |
 
 The example set lives in `lib/examples.dart` (grouped by category).
 
@@ -157,7 +157,7 @@ an expected JS-vs-Dart difference is not mistaken for a bug. Accents (`\hat`,
 
 ```
 site/
-  pubspec.yaml                 # jaspr (flutter: embedded); deps: katex, katex_flutter, jaspr_flutter_embed
+  pubspec.yaml                 # jaspr (flutter: embedded); deps: katex, flutter_katex, jaspr_flutter_embed
   web/
     katex/                     # vendored katex.min.css/js + fonts (for the JS + SVG columns)
     flutter_bootstrap.js       # {{flutter_js}} {{flutter_build_config}}
