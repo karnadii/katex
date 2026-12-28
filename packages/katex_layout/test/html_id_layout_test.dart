@@ -1,10 +1,10 @@
-// Acceptance test for ADR-002 §1: preserving \htmlId on the box tree.
+// Acceptance test for preserving \htmlId on the box tree.
 //
 // Wrapping every leaf atom in an id-carrying HtmlParseNode must not change the
 // rendered layout: the root dimensions and the positions of every glyph stay
 // identical (within 1e-6 em). Structural builders (frac, sqrt, supsub,
 // left/right, big-op-with-limits) are left intact — they are not leaf atoms and
-// wrapping them changes builder dispatch, which ADR-002 does not cover.
+// wrapping them changes builder dispatch, which is outside this test.
 import 'package:katex_layout/src/box/box_node.dart' show FutureBoxNode;
 import 'package:katex_layout/katex_layout.dart';
 import 'package:katex_layout/src/build/build_expression.dart' show buildHTML;
@@ -232,7 +232,7 @@ void _expectSameLayout(BoxNode expected, BoxNode actual) {
 }
 
 void main() {
-  group('ADR-002 §1: \\htmlId layout equality', () {
+  group('\\htmlId layout equality', () {
     for (final entry in _gallery) {
       final (plain, wrapped, displayMode) = entry;
       test('$plain has identical layout when its atoms carry ids', () {
@@ -251,7 +251,7 @@ void main() {
         );
         expect(withIds.depth, closeTo(bare.depth, _tol), reason: 'root depth');
 
-        // Root dimensions + every glyph position (the ADR-002 criterion).
+        // Root dimensions + every glyph position.
         // Braced single-atom scripts add a transparent OrdGroup wrapper, so the
         // two trees need not be structurally identical — only layout-identical.
         _expectSameLayout(bare, withIds);

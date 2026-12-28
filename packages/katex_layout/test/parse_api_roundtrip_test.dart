@@ -2,7 +2,7 @@ import 'package:katex_layout/katex_layout.dart';
 import 'package:test/test.dart';
 
 /// Checks that the two halves of the public parse API compose back into the
-/// existing [renderToBox] pipeline (ADR-002 patch 2).
+/// existing [renderToBox] pipeline.
 void main() {
   test(
     'parseToNodes feeds renderNodesToBox with the same result as renderToBox',

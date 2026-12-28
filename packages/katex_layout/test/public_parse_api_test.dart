@@ -1,7 +1,7 @@
 import 'package:katex_layout/katex_layout.dart';
 import 'package:test/test.dart';
 
-/// Tests for the public parse-tree API (ADR-002 patch 2).
+/// Tests for the public parse-tree API.
 ///
 /// These tests deliberately build their input by hand — not a single LaTeX
 /// string is involved — so they only compile and pass once [ParseNode], its
