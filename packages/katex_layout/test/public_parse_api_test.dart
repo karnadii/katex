@@ -116,7 +116,7 @@ void katexOptionsValueTests() {
         base.copyWith(strict: KatexStrict.error),
         base.copyWith(minRuleThickness: 0.1),
         base.copyWith(maxSize: 3),
-        base.copyWith(measureTextRun: (text) => defaultTextRunMeasurer(text)),
+        base.copyWith(measureTextRun: (run) => defaultTextRunMeasurer(run)),
         base.copyWith(maxWidth: 4),
         base.copyWith(startingEquationNumber: 2),
         base.copyWith(leqno: true),

@@ -1,6 +1,6 @@
 # katex_widgets_example
 
-A runnable gallery demo for the [`katex_widgets`](https://pub.dev/packages/katex_widgets) `Math` widget.
+A runnable gallery demo for the [`katex_widgets`](../) `Math` widget.
 
 ```sh
 cd packages/katex_widgets/example

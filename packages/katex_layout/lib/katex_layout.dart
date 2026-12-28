@@ -39,9 +39,9 @@ export 'package:katex_layout/src/build/policy.dart'
 // reserved for a `TextRunNode` matches what it paints.
 export 'package:katex_layout/src/build/text_run.dart'
     show
-        StyledTextRunMeasurer,
         TextRunMeasurer,
         TextRunMetrics,
+        TextRunRequest,
         defaultTextRunMeasurer,
         isComplexScript,
         isRtl;

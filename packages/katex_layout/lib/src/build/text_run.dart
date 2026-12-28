@@ -52,32 +52,54 @@ final class TextRunMetrics {
       'h: ${height.toStringAsFixed(4)}, d: ${depth.toStringAsFixed(4)})';
 }
 
-/// Measures [text] for layout, in em.
+/// Text to measure, for a [TextRunMeasurer].
+///
+/// Equal requests have equal measures, so it can key a cache.
+@immutable
+final class TextRunRequest {
+  /// Creates a request. The layout does this; it is public for your tests.
+  const TextRunRequest(
+    this.text, {
+    this.font = const KatexFont(KatexFontFamily.main, KatexFontVariant.regular),
+    this.rtl = false,
+  });
+
+  /// The text, in reading order. It is drawn as one string.
+  final String text;
+
+  /// The KaTeX font for the letters it has.
+  ///
+  /// A run with Latin letters in it has another width in `\textbf{}` than in
+  /// `\text{}`.
+  final KatexFont font;
+
+  /// Whether the run reads from right to left.
+  ///
+  /// This is the direction it is drawn in, so measure it in this one: a run can
+  /// have letters of both directions.
+  final bool rtl;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TextRunRequest &&
+      text == other.text &&
+      font == other.font &&
+      rtl == other.rtl;
+
+  @override
+  int get hashCode => Object.hash(text, font, rtl);
+
+  @override
+  String toString() => 'TextRunRequest($text, ${font.fontName}, rtl: $rtl)';
+}
+
+/// Measures text for layout, in em.
 ///
 /// A backend that can shape and measure text (the Flutter painter, via
 /// `TextPainter`) should supply one of these through
 /// `KatexOptions.measureTextRun`, so the reserved space matches what is
 /// actually drawn. Pure-Dart callers get [defaultTextRunMeasurer].
-///
-/// A measurer that is also a [StyledTextRunMeasurer] is told the KaTeX font.
-typedef TextRunMeasurer = TextRunMetrics Function(String text);
-
-/// A [TextRunMeasurer] that also takes the KaTeX [font] of the run.
-///
-/// The letters KaTeX has are drawn with that font (see `TextRunNode.font`), so
-/// a run with Latin letters in it has another width in `\textbf{}` than in
-/// `\text{}`.
-typedef StyledTextRunMeasurer =
-    TextRunMetrics Function(String text, {KatexFont? font});
-
-/// Measures [text] with [measurer], passing [font] on if it takes one.
-TextRunMetrics measureTextRunWith(
-  TextRunMeasurer measurer,
-  String text,
-  KatexFont font,
-) => measurer is StyledTextRunMeasurer
-    ? measurer(text, font: font)
-    : measurer(text);
+typedef TextRunMeasurer = TextRunMetrics Function(TextRunRequest run);
 
 /// The fallback measurer: an estimate from typical letters of each script.
 ///
@@ -88,12 +110,12 @@ TextRunMetrics measureTextRunWith(
 /// The height and depth are good enough for any backend, and most text engines
 /// only report the line height of the font, which is up to twice as tall as
 /// the letters and would put `\left( \right)` far too large around a word.
-TextRunMetrics defaultTextRunMeasurer(String text) {
+TextRunMetrics defaultTextRunMeasurer(TextRunRequest run) {
   var width = 0.0;
   var height = 0.0;
   var depth = 0.0;
   _Script? script;
-  for (final rune in text.runes) {
+  for (final rune in run.text.runes) {
     final isMark = _isMark(rune);
     // A shared mark, such as U+0301, belongs to the letter it stands on.
     if (!isMark || script == null) script = _scriptOf(rune);

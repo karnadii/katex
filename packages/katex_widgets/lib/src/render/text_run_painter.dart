@@ -105,34 +105,26 @@ TextPainter buildTextRunPainter(
 ///   options: KatexOptions(measureTextRun: flutterTextRunMeasurer()),
 /// );
 /// ```
-StyledTextRunMeasurer flutterTextRunMeasurer({
+TextRunMeasurer flutterTextRunMeasurer({
   List<String> fontFamilyFallback = const <String>[],
 }) =>
-    (String text, {KatexFont? font}) => _measure(
-      text,
-      font ?? const KatexFont(KatexFontFamily.main, KatexFontVariant.regular),
-      fontFamilyFallback,
-    );
+    (run) => _measure(run, fontFamilyFallback);
 
-/// Measures [text] by shaping it exactly as it will be painted.
+/// Measures [run] by shaping it exactly as it will be painted.
 ///
 /// Only the width is measured. A `TextPainter` knows the line height of a font
 /// but not how tall the letters are, and fonts for scripts with stacked marks
 /// have lines of up to twice their letters. The height and depth therefore come
 /// from [defaultTextRunMeasurer].
-TextRunMetrics _measure(
-  String text,
-  KatexFont font,
-  List<String> fontFamilyFallback,
-) {
+TextRunMetrics _measure(TextRunRequest run, List<String> fontFamilyFallback) {
   final tp = buildTextRunPainter(
-    text,
+    run.text,
     _measureFontSizePx,
-    rtl: text.runes.any(isRtl),
+    rtl: run.rtl,
     fontFamilyFallback: fontFamilyFallback,
-    font: font,
+    font: run.font,
   );
-  final estimate = defaultTextRunMeasurer(text);
+  final estimate = defaultTextRunMeasurer(run);
   final ascent =
       tp.computeDistanceToActualBaseline(TextBaseline.alphabetic) /
       _measureFontSizePx;

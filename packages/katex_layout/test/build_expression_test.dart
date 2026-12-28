@@ -69,7 +69,7 @@ bool _isFinitePositive(double v) => v.isFinite && v > 0;
 
 /// A stand-in for a backend measurer, so a test can assert the reported
 /// dimensions reach the box tree rather than depending on the estimate.
-TextRunMetrics _fixedMeasurer(String text) =>
+TextRunMetrics _fixedMeasurer(TextRunRequest run) =>
     const TextRunMetrics(width: 7, height: 3, depth: 2);
 
 void main() {
@@ -420,11 +420,11 @@ void main() {
         expect(root.width, greaterThanOrEqualTo(metrics.width));
       });
 
-      test('a measurer that asks for the font gets it', () {
+      test('the measurer gets the font', () {
         final seen = <String>[];
-        TextRunMetrics measure(String text, {KatexFont? font}) {
-          seen.add('$text ${font?.fontName}');
-          return defaultTextRunMeasurer(text);
+        TextRunMetrics measure(TextRunRequest run) {
+          seen.add('${run.text} ${run.font.fontName}');
+          return defaultTextRunMeasurer(run);
         }
 
         renderToBox(
@@ -440,26 +440,45 @@ void main() {
         ]);
       });
 
+      test('the measurer gets the direction the run is drawn in', () {
+        for (final (text, rtl) in [('aמרה', false), ('מרהa', true)]) {
+          final seen = <TextRunRequest>[];
+          final root = renderToBox(
+            '\\text{$text}',
+            options: KatexOptions(
+              measureTextRun: (run) {
+                seen.add(run);
+                return defaultTextRunMeasurer(run);
+              },
+            ),
+          );
+          expect(seen, [TextRunRequest(text, rtl: rtl)]);
+          expect(runs(root).single.rtl, rtl);
+        }
+      });
+
       test('marks and joiners take no width of their own', () {
-        double width(String text) => defaultTextRunMeasurer(text).width;
+        double width(String text) =>
+            defaultTextRunMeasurer(TextRunRequest(text)).width;
         expect(width('พื้'), width('พ'));
         expect(width('न्\u200d'), width('न'));
       });
 
       test('a capital with an accent is taller than one without', () {
-        double height(String text) => defaultTextRunMeasurer(text).height;
+        double height(String text) =>
+            defaultTextRunMeasurer(TextRunRequest(text)).height;
         for (final (accented, plain) in [('Й', 'И'), ('Ế', 'ế'), ('Ἀ', 'ἀ')]) {
           expect(height(accented), greaterThan(height(plain)));
         }
       });
 
       test('letters with marks are taller or deeper', () {
-        final plain = defaultTextRunMeasurer('ก');
-        final marked = defaultTextRunMeasurer('กี่');
+        final plain = defaultTextRunMeasurer(TextRunRequest('ก'));
+        final marked = defaultTextRunMeasurer(TextRunRequest('กี่'));
         expect(marked.height, greaterThan(plain.height));
         expect(
-          defaultTextRunMeasurer('ꦏꦿ').depth,
-          greaterThan(defaultTextRunMeasurer('ꦏ').depth),
+          defaultTextRunMeasurer(TextRunRequest('ꦏꦿ')).depth,
+          greaterThan(defaultTextRunMeasurer(TextRunRequest('ꦏ')).depth),
         );
       });
     });

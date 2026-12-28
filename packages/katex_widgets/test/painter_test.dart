@@ -285,7 +285,9 @@ void main() {
   // is the wiring — measurement, layout and that the run reaches the canvas.
   group('text runs', () {
     test('the Flutter measurer reports a real advance', () {
-      final metrics = flutterTextRunMeasurer()('مرة');
+      final metrics = flutterTextRunMeasurer()(
+        const TextRunRequest('مرة', rtl: true),
+      );
       expect(metrics.width, greaterThan(0));
       expect(metrics.height, greaterThan(0));
       // The estimate the core falls back to is deliberately crude; the point of
@@ -299,9 +301,26 @@ void main() {
       const font = KatexFont(KatexFontFamily.main, KatexFontVariant.bold);
       expect(
         buildTextRunPainter(text, 200, font: font).width / 200,
-        closeTo(flutterTextRunMeasurer()(text, font: font).width, 0.01),
+        closeTo(
+          flutterTextRunMeasurer()(const TextRunRequest(text, font: font))
+              .width,
+          0.01,
+        ),
       );
     });
+
+    test(
+      'a run of both directions is measured in the one it is painted in',
+      () {
+        for (final rtl in [false, true]) {
+          const text = 'a مرة b';
+          expect(
+            flutterTextRunMeasurer()(TextRunRequest(text, rtl: rtl)).width,
+            closeTo(buildTextRunPainter(text, 200, rtl: rtl).width / 200, 0.01),
+          );
+        }
+      },
+    );
 
     test('the letters KaTeX has come from its font', () {
       final style = buildTextRunPainter(

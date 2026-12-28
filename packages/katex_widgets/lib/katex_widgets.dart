@@ -22,9 +22,9 @@ export 'package:katex_layout/katex_layout.dart'
         KatexTrustRequest,
         ParseError,
         SourceLocation,
-        StyledTextRunMeasurer,
         TextRunMeasurer,
-        TextRunMetrics;
+        TextRunMetrics,
+        TextRunRequest;
 
 export 'src/animated_math_widget.dart' show AnimatedMath;
 export 'src/math_box_cache.dart' show MathBoxCache;

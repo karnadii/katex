@@ -1,0 +1,6 @@
+# The tests and generators need `reference/` and the fonts of the repository.
+# The package has the glyphs in `lib/`; the license of the fonts stays.
+test/
+tool/
+assets/fonts/*.ttf
+assets/fonts/.gitkeep

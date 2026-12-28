@@ -28,6 +28,9 @@ Changed since `katex_dart` 0.1.1, breaking:
   `ColSeparationType` are classes with constants, and `BoxNode` and `ParseNode`
   have a hidden subtype. A switch over any of them needs a `_` case, so a later
   release can add to them without breaking yours.
+- A `TextRunMeasurer` takes a `TextRunRequest`, with the text, its KaTeX font and
+  its direction. It took the text alone, or the font too as a second kind of
+  function, and had to guess the direction.
 - Classes are `final` unless they are meant to be extended.
 
 Added:
@@ -46,7 +49,6 @@ Added:
   gap after `í`, `ì`, `ï` and `ĺ`.
 - `TextRunNode.font` is the KaTeX font for the letters it has, and
   `TextRunNode.sources` ties parts of the run to their `\htmlId`.
-  `StyledTextRunMeasurer` is a `TextRunMeasurer` that is told the font.
 - Automatic line breaking (`KatexOptions.maxWidth`), contributed by MELLATI
   Fatah, who also started the support for other scripts.
 - `{CD}`, `\tag`, automatic equation numbers, `gather`, `equation`,

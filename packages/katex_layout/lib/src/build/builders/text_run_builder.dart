@@ -241,7 +241,9 @@ BoxNode buildTextRun(TextRun run, Options options) {
     }
   }
   final font = _runFont(options);
-  final metrics = measureTextRunWith(options.measureTextRun, '$text', font);
+  final metrics = options.measureTextRun(
+    TextRunRequest('$text', font: font, rtl: run.rtl),
+  );
   final size = options.sizeMultiplier;
   return withAtomClass(
     TextRunNode(
