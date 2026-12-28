@@ -6,66 +6,66 @@ import 'package:test/test.dart';
 void main() {
   group('Symbols.lookup', () {
     test(r'Greek letter \alpha is a main-font mathord (U+03B1)', () {
-      final sym = Symbols.lookup(Mode.math, r'\alpha');
+      final sym = Symbols.lookup(ParseMode.math, r'\alpha');
       expect(sym, isNotNull);
       expect(sym!.font, Font.main);
-      expect(sym.group, Group.mathord);
+      expect(sym.group, SymbolGroup.mathord);
       expect(sym.replace, 'α');
     });
 
     test('binary operator + replaces with itself', () {
-      final sym = Symbols.lookup(Mode.math, '+')!;
+      final sym = Symbols.lookup(ParseMode.math, '+')!;
       expect(sym.font, Font.main);
-      expect(sym.group, Group.bin);
+      expect(sym.group, SymbolGroup.bin);
       expect(sym.replace, '+');
     });
 
     test('relation = replaces with itself', () {
-      final sym = Symbols.lookup(Mode.math, '=')!;
-      expect(sym.group, Group.rel);
+      final sym = Symbols.lookup(ParseMode.math, '=')!;
+      expect(sym.group, SymbolGroup.rel);
       expect(sym.replace, '=');
     });
 
     test(r'\cdot is a main-font bin (U+22C5)', () {
-      final sym = Symbols.lookup(Mode.math, r'\cdot')!;
+      final sym = Symbols.lookup(ParseMode.math, r'\cdot')!;
       expect(sym.font, Font.main);
-      expect(sym.group, Group.bin);
+      expect(sym.group, SymbolGroup.bin);
       expect(sym.replace, '⋅');
     });
 
     test(r'\sum is a big operator (op group, U+2211)', () {
-      final sym = Symbols.lookup(Mode.math, r'\sum')!;
+      final sym = Symbols.lookup(ParseMode.math, r'\sum')!;
       expect(sym.font, Font.main);
-      expect(sym.group, Group.op);
+      expect(sym.group, SymbolGroup.op);
       expect(sym.replace, '∑');
     });
 
     test('a letter is mathord in math, textord in text', () {
-      final mathA = Symbols.lookup(Mode.math, 'A')!;
-      expect(mathA.group, Group.mathord);
+      final mathA = Symbols.lookup(ParseMode.math, 'A')!;
+      expect(mathA.group, SymbolGroup.mathord);
       expect(mathA.replace, 'A');
 
-      final textA = Symbols.lookup(Mode.text, 'A')!;
-      expect(textA.group, Group.textord);
+      final textA = Symbols.lookup(ParseMode.text, 'A')!;
+      expect(textA.group, SymbolGroup.textord);
       expect(textA.replace, 'A');
     });
 
     test('a digit is textord in both modes', () {
-      expect(Symbols.lookup(Mode.math, '7')!.group, Group.textord);
-      expect(Symbols.lookup(Mode.text, '7')!.group, Group.textord);
+      expect(Symbols.lookup(ParseMode.math, '7')!.group, SymbolGroup.textord);
+      expect(Symbols.lookup(ParseMode.text, '7')!.group, SymbolGroup.textord);
     });
 
     test(r'\hat is an accent token', () {
-      final sym = Symbols.lookup(Mode.math, r'\hat')!;
-      expect(sym.group, Group.accent);
+      final sym = Symbols.lookup(ParseMode.math, r'\hat')!;
+      expect(sym.group, SymbolGroup.accent);
       expect(sym.replace, '^');
     });
 
     test(r'\varnothing is an AMS-font textord (U+2205)', () {
       // defineSymbol(math, ams, textord, "∅", "\\varnothing")
-      final sym = Symbols.lookup(Mode.math, r'\varnothing')!;
+      final sym = Symbols.lookup(ParseMode.math, r'\varnothing')!;
       expect(sym.font, Font.ams);
-      expect(sym.group, Group.textord);
+      expect(sym.group, SymbolGroup.textord);
       expect(sym.replace, '∅');
     });
 
@@ -73,32 +73,32 @@ void main() {
       // KaTeX registers "C" as an ams blackboard-bold textord, but the later
       // plain `letters` loop overwrites key "C" with a main mathord (the
       // blackboard glyph is keyed by its wide replacement char, not "C").
-      final sym = Symbols.lookup(Mode.math, 'C')!;
+      final sym = Symbols.lookup(ParseMode.math, 'C')!;
       expect(sym.font, Font.main);
-      expect(sym.group, Group.mathord);
+      expect(sym.group, SymbolGroup.mathord);
       expect(sym.replace, 'C');
     });
 
     test(r'spacing command \nobreak has null replace', () {
-      final sym = Symbols.lookup(Mode.math, r'\nobreak')!;
-      expect(sym.group, Group.spacing);
+      final sym = Symbols.lookup(ParseMode.math, r'\nobreak')!;
+      expect(sym.group, SymbolGroup.spacing);
       expect(sym.replace, '');
     });
 
     test('acceptUnicodeChar registers replacement-keyed alias', () {
       // \\equiv has acceptUnicodeChar, so U+2261 is also a key.
-      final byName = Symbols.lookup(Mode.math, r'\equiv')!;
-      final byChar = Symbols.lookup(Mode.math, '≡')!;
+      final byName = Symbols.lookup(ParseMode.math, r'\equiv')!;
+      final byChar = Symbols.lookup(ParseMode.math, '≡')!;
       expect(byChar, byName);
     });
 
     test('unknown symbol returns null', () {
-      expect(Symbols.lookup(Mode.math, r'\thisIsNotASymbol'), isNull);
+      expect(Symbols.lookup(ParseMode.math, r'\thisIsNotASymbol'), isNull);
     });
 
     test('table sizes match KaTeX (1488 math, 750 text)', () {
-      expect(Symbols.table[Mode.math]!.length, 1488);
-      expect(Symbols.table[Mode.text]!.length, 750);
+      expect(Symbols.table[ParseMode.math]!.length, 1488);
+      expect(Symbols.table[ParseMode.text]!.length, 750);
     });
   });
 

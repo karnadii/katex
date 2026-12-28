@@ -120,7 +120,7 @@ void main(List<String> args) {
   String svg;
   try {
     svg = renderToSvg(tex, options: options);
-  } on ParseError catch (e) {
+  } on KatexParseException catch (e) {
     fail(e.message, 65); // EX_DATAERR
     return;
   } on Object catch (e) {

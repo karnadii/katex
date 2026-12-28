@@ -109,7 +109,7 @@ final class GlyphNode extends BoxNode {
   static GlyphNode? fromCodepoint({
     required int codepoint,
     required KatexFont font,
-    Mode mode = Mode.math,
+    ParseMode mode = ParseMode.math,
     double size = 1.0,
     double? italic,
     double? skew,
@@ -187,9 +187,9 @@ final class GlyphNode extends BoxNode {
 ///  * [height]/[depth] are the max over children (children share a baseline;
 ///    they are not stacked).
 @immutable
-final class HBox extends BoxNode {
+final class HBoxNode extends BoxNode {
   /// Creates a horizontal box wrapping [children].
-  const HBox(this.children);
+  const HBoxNode(this.children);
 
   /// The boxes laid out left-to-right; may include [KernNode]s.
   final List<BoxNode> children;
@@ -229,7 +229,7 @@ final class KernNode extends BoxNode {
   String toString() => 'KernNode(${width.toStringAsFixed(4)})';
 }
 
-/// How a [VList]'s children are vertically positioned.
+/// How a [VListNode]'s children are vertically positioned.
 ///
 /// Direct port of KaTeX `buildCommon.makeVList`'s `VListParam.positionType`.
 enum VListPositionType {
@@ -255,7 +255,7 @@ enum VListPositionType {
   firstBaseline,
 }
 
-/// A single entry in a [VList]: either a stacked element or a vertical kern.
+/// A single entry in a [VListNode]: either a stacked element or a vertical kern.
 ///
 /// Mirrors KaTeX's `VListChild` union (`VListElem` / `VListElemAndShift` /
 /// `VListKern`). For [VListPositionType.individualShift] every entry must be an
@@ -290,11 +290,11 @@ final class VListChild {
       : 'VListChild.elem($elem, shift: ${shift.toStringAsFixed(4)})';
 }
 
-/// A resolved position of an element within a laid-out [VList].
+/// A resolved position of an element within a laid-out [VListNode].
 ///
 /// [box] is the element, and [shift] is the downward offset of the element's
 /// baseline from the vlist's own baseline (positive = down). This is the
-/// product of the [VList] positioning math, exposed for consumers that paint
+/// product of the [VListNode] positioning math, exposed for consumers that paint
 /// the children.
 @immutable
 final class VListPosition {
@@ -324,12 +324,12 @@ final class VListPosition {
 ///
 /// Builders use this for fractions, square roots, accents, big-op limits, etc.
 @immutable
-final class VList extends BoxNode {
+final class VListNode extends BoxNode {
   /// Builds a vertical list from [children] using [positionType].
   ///
   /// [positionData] is required (and only used) for
   /// [VListPositionType.top]/[VListPositionType.bottom]/[VListPositionType.shift].
-  factory VList({
+  factory VListNode({
     required VListPositionType positionType,
     required List<VListChild> children,
     double positionData = 0,
@@ -342,7 +342,7 @@ final class VList extends BoxNode {
     return _layout(resolved.children, resolved.depth);
   }
 
-  const VList._({
+  const VListNode._({
     required this.children,
     required double height,
     required double depth,
@@ -430,7 +430,7 @@ final class VList extends BoxNode {
   // kern-resolved) children, accumulating positions and tracking minPos/maxPos.
   // KaTeX sets `height = maxPos`, `depth = -minPos`.
   // ignore: prefer_constructors_over_static_methods
-  static VList _layout(List<VListChild> children, double depth) {
+  static VListNode _layout(List<VListChild> children, double depth) {
     final positions = <VListPosition>[];
     var minPos = depth;
     var maxPos = depth;
@@ -459,7 +459,7 @@ final class VList extends BoxNode {
       }
     }
 
-    return VList._(
+    return VListNode._(
       children: children,
       height: maxPos,
       depth: -minPos,
@@ -742,7 +742,7 @@ final class TextRunSource {
 ///
 /// Mirrors KaTeX's `Span`: it groups [children] and may apply a [color],
 /// CSS-like [classes], and a [sizeMultiplier]. Its dimensions encompass the
-/// children exactly like an [HBox] (max height/depth, summed width), so a
+/// children exactly like an [HBoxNode] (max height/depth, summed width), so a
 /// builder can use a [SpanNode] as a colored/classed horizontal group.
 @immutable
 final class SpanNode extends BoxNode {
@@ -755,7 +755,7 @@ final class SpanNode extends BoxNode {
     this.sourceId,
   });
 
-  /// The wrapped children, laid out horizontally like an [HBox].
+  /// The wrapped children, laid out horizontally like an [HBoxNode].
   final List<BoxNode> children;
 
   /// An optional color applied to the subtree (CSS color string, e.g.

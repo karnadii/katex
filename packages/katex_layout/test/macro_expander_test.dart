@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 
 /// Builds a [MacroExpander] over [input] in math mode with default settings.
 MacroExpander expander(String input, [Settings? settings]) =>
-    MacroExpander(input, settings ?? Settings(), Mode.math);
+    MacroExpander(input, settings ?? Settings(), ParseMode.math);
 
 /// Fully expands [input] and returns the resulting (forward-order) token texts,
 /// stopping at EOF.
@@ -60,7 +60,7 @@ void main() {
 
     test('endGroup on global namespace throws', () {
       final ns = Namespace<String>({}, {});
-      expect(ns.endGroup, throwsA(isA<ParseError>()));
+      expect(ns.endGroup, throwsA(isA<KatexParseException>()));
     });
   });
 
@@ -100,7 +100,7 @@ void main() {
 
     test('unbalanced } in an argument throws', () {
       final mex = expander('}');
-      expect(mex.consumeArg, throwsA(isA<ParseError>()));
+      expect(mex.consumeArg, throwsA(isA<KatexParseException>()));
     });
   });
 
@@ -199,8 +199,8 @@ void main() {
         macros: <String, Object?>{r'\loop': r'\loop'},
         maxExpand: 10,
       );
-      final mex = MacroExpander(r'\loop', settings, Mode.math);
-      expect(mex.expandNextToken, throwsA(isA<ParseError>()));
+      final mex = MacroExpander(r'\loop', settings, ParseMode.math);
+      expect(mex.expandNextToken, throwsA(isA<KatexParseException>()));
     });
   });
 

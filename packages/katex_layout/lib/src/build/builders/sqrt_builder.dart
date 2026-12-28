@@ -34,7 +34,8 @@ import 'package:katex_layout/src/types.dart';
 
 /// Registers the sqrt builder into [registry].
 void registerSqrtBuilder(Map<String, GroupBuilder> registry) {
-  registry['sqrt'] = (node, options) => _buildSqrt(node as SqrtNode, options);
+  registry['sqrt'] = (node, options) =>
+      _buildSqrt(node as SqrtParseNode, options);
 }
 
 // The `\surd` delimiter sequence (KaTeX `stackLargeDelimiterSequence`): the
@@ -82,7 +83,7 @@ _makeSurd(double height, double contentWidth, Options options) {
   final mainGlyph = makeSymbol(
     r'\surd',
     'Main-Regular',
-    Mode.math,
+    ParseMode.math,
     options: newOptions,
   );
   if (mainGlyph != null &&
@@ -94,7 +95,7 @@ _makeSurd(double height, double contentWidth, Options options) {
       final g = makeSymbol(
         r'\surd',
         'Size$size-Regular',
-        Mode.math,
+        ParseMode.math,
         options: newOptions,
       );
       if (g != null && (g.height + g.depth) > scaledTarget) {
@@ -181,7 +182,7 @@ _makeSurd(double height, double contentWidth, Options options) {
   );
 }
 
-BoxNode _buildSqrt(SqrtNode group, Options options) {
+BoxNode _buildSqrt(SqrtParseNode group, Options options) {
   var innerHeight = 0.0;
   final inner = buildGroup(group.body, options.havingCrampedStyle());
   innerHeight = inner.height;
@@ -247,7 +248,7 @@ BoxNode _buildSqrt(SqrtNode group, Options options) {
   // definition of `\r@@t` (KaTeX `sqrt.ts`).
   final toShift = 0.6 * (body.height - body.depth);
 
-  // Build a VList with the index ("superscript") shifted up correctly.
+  // Build a VListNode with the index ("superscript") shifted up correctly.
   final rootVList = makeVList(
     positionType: VListPositionType.shift,
     positionData: -toShift,

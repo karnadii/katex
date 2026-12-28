@@ -33,7 +33,7 @@ const bool _kDisplayMode = false;
 
 /// Whether [tex] renders successfully through `package:katex` at build time.
 ///
-/// Uses `throwOnError: true` so a `ParseError` (or any other failure in the
+/// Uses `throwOnError: true` so a `KatexParseException` (or any other failure in the
 /// parse/build pipeline) surfaces as a thrown exception and is reported as
 /// "unsupported" rather than silently rendering an error glyph.
 bool _isSupported(String tex) {

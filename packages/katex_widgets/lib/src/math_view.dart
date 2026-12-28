@@ -65,7 +65,7 @@ class MathView extends StatelessWidget {
     required this.throwOnError,
     required this.onError,
     required this.cache,
-    this.inkPadEm = kInkOverflowPadEm,
+    this.inkPadEm = KatexBoxPainter.inkOverflowPadEm,
     this.animationMode = MathAnimationMode.none,
     this.progress,
     super.key,

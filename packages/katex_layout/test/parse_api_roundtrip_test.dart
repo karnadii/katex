@@ -10,7 +10,7 @@ void main() {
       const tex = r'\frac{a}{b}';
       final nodes = parseToNodes(tex);
       expect(nodes, hasLength(1));
-      expect(nodes.single, isA<GenfracNode>());
+      expect(nodes.single, isA<GenfracParseNode>());
 
       final fromNodes = renderNodesToBox(nodes);
       final direct = renderToBox(tex);

@@ -8,12 +8,12 @@ const String longSum = 'a + b + c + d + e + f + g + h = i + j + k + l + m';
 /// The rendered lines of [box].
 ///
 /// An unwrapped result is a single `katex-html` span; a wrapped one is a
-/// `katex-html` span wrapping a [VList] whose children are the lines. This
+/// `katex-html` span wrapping a [VListNode] whose children are the lines. This
 /// normalises both to a list.
 List<BoxNode> linesOf(BoxNode box) {
   if (box is SpanNode && box.children.length == 1) {
     final child = box.children.first;
-    if (child is VList) {
+    if (child is VListNode) {
       return [for (final p in child.positions) p.box];
     }
   }

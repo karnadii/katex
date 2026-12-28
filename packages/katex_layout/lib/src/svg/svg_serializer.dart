@@ -8,12 +8,12 @@
 ///  * [GlyphNode] → `<text>` placed on its baseline, with the KaTeX CSS
 ///    `font-family`, the scaled `font-size`, and italic/skew offsets applied.
 ///  * [RuleNode] → a filled `<rect>`.
-///  * [HBox] → children laid out left-to-right (x advances by child width),
+///  * [HBoxNode] → children laid out left-to-right (x advances by child width),
 ///    each wrapped in a `<g transform="translate(x,0)">`. [KernNode]s
 ///    advance x.
-///  * [VList] → children placed at their resolved downward shifts
-///    ([VList.positions]) via `<g transform="translate(0,dy)">`.
-///  * [SpanNode] → a `<g>` applying `fill` (color) and laid out like an [HBox].
+///  * [VListNode] → children placed at their resolved downward shifts
+///    ([VListNode.positions]) via `<g transform="translate(0,dy)">`.
+///  * [SpanNode] → a `<g>` applying `fill` (color) and laid out like an [HBoxNode].
 ///  * [SvgPathNode] → emitted as a best-effort `<path>` stub (see notes); the
 ///    full stretchy geometry lands in M6.
 ///
@@ -142,14 +142,14 @@ class _SvgSerializer {
       case RuleNode():
         _writeRule(node);
       case KernNode():
-        // A bare kern has no visual; it only advances x inside an HBox/Span,
+        // A bare kern has no visual; it only advances x inside an HBoxNode/Span,
         // which is handled by the horizontal layout. Nothing to emit.
         break;
-      case HBox():
+      case HBoxNode():
         _writeHorizontal(node.children);
       case SpanNode():
         _writeSpan(node);
-      case VList():
+      case VListNode():
         _writeVList(node);
       case SvgPathNode():
         _writeSvgPath(node);
@@ -399,7 +399,7 @@ class _SvgSerializer {
       ..write('width="${_num(w)}" height="${_num(h)}"/>');
   }
 
-  // --- Horizontal layout (HBox + Span children) -----------------------------
+  // --- Horizontal layout (HBoxNode + Span children) -----------------------------
 
   void _writeHorizontal(List<BoxNode> children) {
     var x = 0.0;
@@ -441,9 +441,9 @@ class _SvgSerializer {
     }
   }
 
-  // --- VList ----------------------------------------------------------------
+  // --- VListNode ----------------------------------------------------------------
 
-  void _writeVList(VList node) {
+  void _writeVList(VListNode node) {
     for (final pos in node.positions) {
       // `shift` is the downward offset of the element's baseline from the
       // vlist baseline (positive = down) → directly a +y translate in SVG.

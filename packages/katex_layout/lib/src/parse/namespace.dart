@@ -47,7 +47,7 @@ class Namespace<Value> {
   /// End current nested group, restoring values before the group began.
   void endGroup() {
     if (undefStack.isEmpty) {
-      throw ParseError(
+      throw KatexParseException(
         'Unbalanced namespace destruction: attempt to pop global '
         'namespace; please report this as a bug',
       );

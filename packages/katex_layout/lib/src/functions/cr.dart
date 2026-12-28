@@ -1,7 +1,7 @@
 /// Parser handler for `\\` and `\cr`, ported from
 /// `reference/node_modules/katex/src/functions/cr.ts` (pinned KaTeX 0.17.0).
 ///
-/// `\\` / `\cr` produce a [CrNode] carrying an optional size argument (`\\[1em]`)
+/// `\\` / `\cr` produce a [CrParseNode] carrying an optional size argument (`\\[1em]`)
 /// and a `newLine` flag. Inside array/matrix/aligned environments the
 /// environment parser consumes `\\` as a row-break *token* (the parser checks
 /// `breakOnTokenText`/`endOfExpression` before parsing it as a function), so the
@@ -9,7 +9,7 @@
 /// (`parse/macros.dart`) expands to `\\\relax`.
 ///
 /// Top-level line breaking is handled in `build/build_expression.dart`
-/// (`buildHTML` splits on `cr` nodes and stacks the lines in a VList); the
+/// (`buildHTML` splits on `cr` nodes and stacks the lines in a VListNode); the
 /// box-producing builder here emits a marker span so single-line (no-`cr`)
 /// expressions are unaffected.
 library;
@@ -41,7 +41,11 @@ void registerCr() {
               'newLineInDisplayMode',
               r'In LaTeX, \\ or \newline does nothing in display mode',
             );
-        return CrNode(mode: parser.mode, newLine: newLine, size: size?.value);
+        return CrParseNode(
+          mode: parser.mode,
+          newLine: newLine,
+          size: size?.value,
+        );
       },
     ),
   );

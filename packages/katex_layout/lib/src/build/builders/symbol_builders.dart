@@ -16,14 +16,15 @@ import 'package:katex_layout/src/types.dart';
 /// Registers the symbol/ordgroup builders into [registry].
 void registerSymbolBuilders(Map<String, GroupBuilder> registry) {
   registry['ordgroup'] = (node, options) =>
-      _buildOrdgroup(node as OrdGroupNode, options);
+      _buildOrdgroup(node as OrdGroupParseNode, options);
   registry['mathord'] = (node, options) =>
       _buildOrd(node, options, isTextord: false);
   registry['textord'] = (node, options) =>
       _buildOrd(node, options, isTextord: true);
-  registry['atom'] = (node, options) => _buildAtom(node as AtomNode, options);
+  registry['atom'] = (node, options) =>
+      _buildAtom(node as AtomParseNode, options);
   registry['spacing'] = (node, options) =>
-      _buildSpacing(node as SpacingNode, options);
+      _buildSpacing(node as SpacingParseNode, options);
 }
 
 // A "tight" expression is script/scriptscript style; KaTeX marks such nodes
@@ -31,7 +32,7 @@ void registerSymbolBuilders(Map<String, GroupBuilder> registry) {
 List<String> _maybeTight(Options options) =>
     options.style.isTight() ? const ['mtight'] : const [];
 
-BoxNode _buildOrdgroup(OrdGroupNode group, Options options) {
+BoxNode _buildOrdgroup(OrdGroupParseNode group, Options options) {
   if (group.semisimple ?? false) {
     return makeFragment(
       buildExpression(group.body, options, isRealGroup: false),
@@ -56,7 +57,7 @@ BoxNode _buildOrd(ParseNode node, Options options, {required bool isTextord}) {
   );
 }
 
-BoxNode _buildAtom(AtomNode group, Options options) {
+BoxNode _buildAtom(AtomParseNode group, Options options) {
   final body = mathsym(group.text, group.mode, options);
   return withAtomClass(
     body,
@@ -80,11 +81,11 @@ const Map<String, String> _cssSpace = {
   r'\allowbreak': 'allowbreak',
 };
 
-BoxNode _buildSpacing(SpacingNode group, Options options) {
+BoxNode _buildSpacing(SpacingParseNode group, Options options) {
   if (_regularSpace.containsKey(group.text)) {
     final className = _regularSpace[group.text]!;
     final extra = className.isEmpty ? const <String>[] : [className];
-    if (group.mode == Mode.text) {
+    if (group.mode == ParseMode.text) {
       final ord = makeOrd(group.text, group.mode, options, isTextord: true);
       return withAtomClass(ord, 'mord', extraClasses: extra, options: options);
     }
@@ -97,6 +98,6 @@ BoxNode _buildSpacing(SpacingNode group, Options options) {
       options: options,
     );
   } else {
-    throw ParseError('Unknown type of space "${group.text}"');
+    throw KatexParseException('Unknown type of space "${group.text}"');
   }
 }

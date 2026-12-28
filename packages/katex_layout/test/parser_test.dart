@@ -71,19 +71,24 @@ void main() {
       final tree = parse(r'\frac{a}{b}', displayMode: true);
       expect(tree, hasLength(1));
       final frac = tree.single;
-      expect(frac, isA<GenfracNode>());
-      frac as GenfracNode;
+      expect(frac, isA<GenfracParseNode>());
+      frac as GenfracParseNode;
       expect(frac.hasBarLine, isTrue);
       expect(frac.continued, isFalse);
-      expect(frac.numer, isA<OrdGroupNode>());
-      expect(frac.denom, isA<OrdGroupNode>());
-      expect((frac.numer as OrdGroupNode).body.single, isA<MathOrdNode>());
+      expect(frac.numer, isA<OrdGroupParseNode>());
+      expect(frac.denom, isA<OrdGroupParseNode>());
       expect(
-        ((frac.numer as OrdGroupNode).body.single as MathOrdNode).text,
+        (frac.numer as OrdGroupParseNode).body.single,
+        isA<MathOrdParseNode>(),
+      );
+      expect(
+        ((frac.numer as OrdGroupParseNode).body.single as MathOrdParseNode)
+            .text,
         'a',
       );
       expect(
-        ((frac.denom as OrdGroupNode).body.single as MathOrdNode).text,
+        ((frac.denom as OrdGroupParseNode).body.single as MathOrdParseNode)
+            .text,
         'b',
       );
     });
@@ -92,44 +97,48 @@ void main() {
       final tree = parse('x^2_i');
       expect(tree, hasLength(1));
       final node = tree.single;
-      expect(node, isA<SupSubNode>());
-      node as SupSubNode;
-      expect((node.base! as MathOrdNode).text, 'x');
+      expect(node, isA<SupSubParseNode>());
+      node as SupSubParseNode;
+      expect((node.base! as MathOrdParseNode).text, 'x');
       expect(node.sup, isNotNull);
       expect(node.sub, isNotNull);
       // 2 is a textord (digit); i is a mathord.
-      expect((node.sup! as TextOrdNode).text, '2');
-      expect((node.sub! as MathOrdNode).text, 'i');
+      expect((node.sup! as TextOrdParseNode).text, '2');
+      expect((node.sub! as MathOrdParseNode).text, 'i');
     });
 
     test(r'\sqrt[3]{x} is a sqrt with an index', () {
       final tree = parse(r'\sqrt[3]{x}');
       expect(tree, hasLength(1));
       final sqrt = tree.single;
-      expect(sqrt, isA<SqrtNode>());
-      sqrt as SqrtNode;
+      expect(sqrt, isA<SqrtParseNode>());
+      sqrt as SqrtParseNode;
       expect(sqrt.index, isNotNull);
-      expect(sqrt.body, isA<OrdGroupNode>());
-      expect((sqrt.index! as OrdGroupNode).body.single, isA<TextOrdNode>());
+      expect(sqrt.body, isA<OrdGroupParseNode>());
       expect(
-        ((sqrt.index! as OrdGroupNode).body.single as TextOrdNode).text,
+        (sqrt.index! as OrdGroupParseNode).body.single,
+        isA<TextOrdParseNode>(),
+      );
+      expect(
+        ((sqrt.index! as OrdGroupParseNode).body.single as TextOrdParseNode)
+            .text,
         '3',
       );
     });
 
     test(r'\sqrt{x} has no index', () {
       final tree = parse(r'\sqrt{x}');
-      final sqrt = tree.single as SqrtNode;
+      final sqrt = tree.single as SqrtParseNode;
       expect(sqrt.index, isNull);
     });
 
     test(r'\sum_{i=0}^n carries op base with limits via supsub', () {
       final tree = parse(r'\sum_{i=0}^n', displayMode: true);
       final node = tree.first;
-      expect(node, isA<SupSubNode>());
-      node as SupSubNode;
-      expect(node.base, isA<OpNode>());
-      final op = node.base! as OpNode;
+      expect(node, isA<SupSubParseNode>());
+      node as SupSubParseNode;
+      expect(node.base, isA<OpParseNode>());
+      final op = node.base! as OpParseNode;
       expect(op.name, r'\sum');
       expect(op.limits, isTrue);
       expect(op.symbol, isTrue);
@@ -141,11 +150,11 @@ void main() {
       final tree = parse(r'\left(\frac{a}{b}\right)', displayMode: true);
       expect(tree, hasLength(1));
       final lr = tree.single;
-      expect(lr, isA<LeftRightNode>());
-      lr as LeftRightNode;
+      expect(lr, isA<LeftRightParseNode>());
+      lr as LeftRightParseNode;
       expect(lr.left, '(');
       expect(lr.right, ')');
-      expect(lr.body.single, isA<GenfracNode>());
+      expect(lr.body.single, isA<GenfracParseNode>());
     });
 
     test('pmatrix is a leftright around an array of 2x2 cells', () {
@@ -153,10 +162,10 @@ void main() {
         r'\begin{pmatrix} a & b \\ c & d \end{pmatrix}',
         displayMode: true,
       );
-      final lr = tree.single as LeftRightNode;
+      final lr = tree.single as LeftRightParseNode;
       expect(lr.left, '(');
       expect(lr.right, ')');
-      final array = lr.body.single as ArrayNode;
+      final array = lr.body.single as ArrayParseNode;
       expect(array.body, hasLength(2));
       expect(array.body[0], hasLength(2));
       expect(array.body[1], hasLength(2));
@@ -167,11 +176,11 @@ void main() {
         r'\begin{aligned} a &= b \\ c &= d \end{aligned}',
         displayMode: true,
       );
-      final array = tree.single as ArrayNode;
+      final array = tree.single as ArrayParseNode;
       expect(array.body, hasLength(2));
       // Each row has two cells separated by &.
       expect(array.body[0], hasLength(2));
-      expect(array.colSeparationType, ColSeparationType.align);
+      expect(array.colSeparationType, ColumnSeparationType.align);
     });
 
     test('cases parses into a leftright with a brace', () {
@@ -179,10 +188,10 @@ void main() {
         r'f(x) = \begin{cases} 1 & x > 0 \\ 0 & x \le 0 \end{cases}',
         displayMode: true,
       );
-      final lr = tree.last as LeftRightNode;
+      final lr = tree.last as LeftRightParseNode;
       expect(lr.left, r'\{');
       expect(lr.right, '.');
-      final array = lr.body.single as ArrayNode;
+      final array = lr.body.single as ArrayParseNode;
       expect(array.body, hasLength(2));
     });
   });
@@ -196,10 +205,10 @@ void main() {
   group('precomposed accents', () {
     /// The accent labels wrapping [tex]'s single parsed symbol, outermost last.
     List<String> accentLabels(String tex) {
-      final body = (parse(tex).single as TextNode).body;
+      final body = (parse(tex).single as TextParseNode).body;
       final labels = <String>[];
       var node = body.single;
-      while (node is AccentNode) {
+      while (node is AccentParseNode) {
         labels.add(node.label);
         node = node.base;
       }
@@ -207,8 +216,8 @@ void main() {
     }
 
     String baseText(String tex) {
-      var node = (parse(tex).single as TextNode).body.single;
-      while (node is AccentNode) {
+      var node = (parse(tex).single as TextParseNode).body.single;
+      while (node is AccentParseNode) {
         node = node.base;
       }
       return (node as SymbolParseNode).text;
@@ -244,7 +253,7 @@ void main() {
       expect(accentLabels(r'\text{é}'), [r"\'"]);
       // Math mode still prefers the math command.
       final mathBody = parse('é').single;
-      expect((mathBody as AccentNode).label, r'\acute');
+      expect((mathBody as AccentParseNode).label, r'\acute');
     });
 
     test('an accented i/j loses its dot, as with explicit accents', () {
@@ -267,9 +276,9 @@ void main() {
     });
 
     test('unaccented text is untouched', () {
-      final body = (parse(r'\text{abc}').single as TextNode).body;
+      final body = (parse(r'\text{abc}').single as TextParseNode).body;
       expect(body, hasLength(3));
-      expect(body.every((n) => n is! AccentNode), isTrue);
+      expect(body.every((n) => n is! AccentParseNode), isTrue);
     });
   });
 

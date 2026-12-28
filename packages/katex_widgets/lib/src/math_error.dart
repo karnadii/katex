@@ -15,7 +15,7 @@ final class MathErrorDetails {
   /// The LaTeX source that was given to the widget.
   final String tex;
 
-  /// What was thrown: a `ParseError` if [tex] is not valid.
+  /// What was thrown: a `KatexParseException` if [tex] is not valid.
   final Object error;
 
   @override

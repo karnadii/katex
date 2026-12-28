@@ -186,7 +186,7 @@ void main() {
         );
         expect(find.text('no'), findsOneWidget);
         expect(seen!.tex, r'\frac{a}{');
-        expect(seen!.error, isA<ParseError>());
+        expect(seen!.error, isA<KatexParseException>());
       });
 
       testWidgets('scales what onError shows once', (tester) async {
@@ -225,7 +225,11 @@ void main() {
         for (final tex in [r'\frac{a}{', r'x + \nope']) {
           await _pump(tester, const SizedBox());
           await _pump(tester, show(tex, throwOnError: true));
-          expect(tester.takeException(), isA<ParseError>(), reason: tex);
+          expect(
+            tester.takeException(),
+            isA<KatexParseException>(),
+            reason: tex,
+          );
         }
       });
 

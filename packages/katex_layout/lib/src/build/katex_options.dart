@@ -6,7 +6,8 @@ import 'package:katex_layout/src/build/options.dart';
 import 'package:katex_layout/src/build/policy.dart';
 import 'package:katex_layout/src/build/text_run.dart';
 import 'package:katex_layout/src/build/style.dart';
-import 'package:katex_layout/src/parse/parse_error.dart' show ParseError;
+import 'package:katex_layout/src/parse/parse_error.dart'
+    show KatexParseException;
 import 'package:katex_layout/src/parse/settings.dart';
 import 'package:meta/meta.dart';
 
@@ -55,7 +56,7 @@ final class KatexOptions {
   /// ```
   final Map<String, String>? macros;
 
-  /// Whether to throw a [ParseError] on invalid input (`true`, the default),
+  /// Whether to throw a [KatexParseException] on invalid input (`true`, the default),
   /// mirroring KaTeX's `throwOnError`.
   ///
   /// With `false`, an unknown command shows its name in red among the rest of

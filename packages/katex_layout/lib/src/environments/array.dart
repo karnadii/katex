@@ -33,17 +33,21 @@ SymbolParseNode? _checkSymbolNode(ParseNode? node) =>
 SymbolParseNode _assertSymbolNode(ParseNode node) {
   final sym = _checkSymbolNode(node);
   if (sym == null) {
-    throw ParseError('Expected node of symbol group type, got ${node.type}');
+    throw KatexParseException(
+      'Expected node of symbol group type, got ${node.type}',
+    );
   }
   return sym;
 }
 
-TextOrdNode _assertTextord(ParseNode node) => assertNodeType(node, 'textord');
+TextOrdParseNode _assertTextord(ParseNode node) =>
+    assertNodeType(node, 'textord');
 
-OrdGroupNode _assertOrdgroup(ParseNode node) =>
+OrdGroupParseNode _assertOrdgroup(ParseNode node) =>
     assertNodeType(node, 'ordgroup');
 
-StylingNode _assertStyling(ParseNode node) => assertNodeType(node, 'styling');
+StylingParseNode _assertStyling(ParseNode node) =>
+    assertNodeType(node, 'styling');
 
 /// Reads `\hline`/`\hdashline` markers (each entry tells if it is dashed).
 List<bool> _getHLines(Parser parser) {
@@ -74,8 +78,8 @@ bool? _getAutoTag(String name) {
 }
 
 /// Cell style based on whether the env name starts with 'd'.
-StyleStr _dCellStyle(String envName) =>
-    envName.startsWith('d') ? StyleStr.display : StyleStr.text;
+MathStyle _dCellStyle(String envName) =>
+    envName.startsWith('d') ? MathStyle.display : MathStyle.text;
 
 /// Parse-array payload, mirroring KaTeX's options object to `parseArray`.
 class _ArrayPayload {
@@ -95,7 +99,7 @@ class _ArrayPayload {
   bool? addJot;
   List<AlignSpec>? cols;
   double? arraystretch;
-  ColSeparationType? colSeparationType;
+  ColumnSeparationType? colSeparationType;
   bool? autoTag;
 
   /// Whether the environment is a single-row environment (e.g. {equation}).
@@ -109,8 +113,12 @@ class _ArrayPayload {
   bool? leqno;
 }
 
-/// Parses the body of an array-like environment into an [ArrayNode].
-ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
+/// Parses the body of an array-like environment into an [ArrayParseNode].
+ArrayParseNode _parseArray(
+  Parser parser,
+  _ArrayPayload payload,
+  MathStyle style,
+) {
   parser.gullet.beginGroup();
   if (!payload.singleRow) {
     parser.gullet.macros.set(r'\cr', r'\\\relax');
@@ -124,7 +132,7 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
     } else {
       final parsed = double.tryParse(stretch);
       if (parsed == null || parsed < 0) {
-        throw ParseError('Invalid \\arraystretch: $stretch');
+        throw KatexParseException('Invalid \\arraystretch: $stretch');
       }
       arraystretch = parsed;
     }
@@ -137,7 +145,7 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
   final rowGaps = <Measurement?>[];
   final hLinesBeforeRow = <List<bool>>[];
   final autoTag = payload.autoTag;
-  final tags = autoTag != null ? <Object>[] : null;
+  final tags = autoTag != null ? <ArrayRowTag>[] : null;
 
   void beginRow() {
     if (autoTag ?? false) {
@@ -148,11 +156,15 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
   void endRow() {
     if (tags != null) {
       if (parser.gullet.macros.get(r'\df@tag') != null) {
-        tags.add(parser.subparse(<Token>[Token(r'\df@tag')]));
+        tags.add(
+          ArrayRowTag.explicit(parser.subparse(<Token>[Token(r'\df@tag')])),
+        );
         parser.gullet.macros.set(r'\df@tag', null, global: true);
       } else {
         tags.add(
-          (autoTag ?? false) && parser.gullet.macros.get(r'\@eqnsw') == '1',
+          (autoTag ?? false) && parser.gullet.macros.get(r'\@eqnsw') == '1'
+              ? ArrayRowTag.numbered
+              : ArrayRowTag.none,
         );
       }
     }
@@ -169,8 +181,8 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
     parser.gullet
       ..endGroup()
       ..beginGroup();
-    ParseNode cell = OrdGroupNode(mode: parser.mode, body: cellBody);
-    cell = StylingNode(
+    ParseNode cell = OrdGroupParseNode(mode: parser.mode, body: cellBody);
+    cell = StylingParseNode(
       mode: parser.mode,
       style: style,
       resetFont: true,
@@ -182,7 +194,7 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
     if (next == '&') {
       if (payload.maxNumCols != null && row.length == payload.maxNumCols) {
         if (payload.singleRow || payload.colSeparationType != null) {
-          throw ParseError('Too many tab characters: &');
+          throw KatexParseException('Too many tab characters: &');
         } else {
           parser.settings.reportNonstrict(
             'textEnv',
@@ -196,10 +208,10 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
       // Drop a trailing empty single-cell row (\crcr behavior).
       final last = row.length == 1 ? row[0] : null;
       if (row.length == 1 &&
-          last is StylingNode &&
+          last is StylingParseNode &&
           last.body.length == 1 &&
-          last.body[0] is OrdGroupNode &&
-          (last.body[0] as OrdGroupNode).body.isEmpty &&
+          last.body[0] is OrdGroupParseNode &&
+          (last.body[0] as OrdGroupParseNode).body.isEmpty &&
           (body.length > 1 || !payload.emptySingleRow)) {
         body.removeLast();
       }
@@ -209,7 +221,7 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
       break;
     } else if (next == r'\\') {
       parser.consume();
-      SizeNode? size;
+      SizeParseNode? size;
       if (parser.gullet.future().text != ' ') {
         size = parser.parseSizeGroup(true);
       }
@@ -220,7 +232,7 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
       body.add(row);
       beginRow();
     } else {
-      throw ParseError(r'Expected & or \\ or \cr or \end');
+      throw KatexParseException(r'Expected & or \\ or \cr or \end');
     }
   }
 
@@ -228,7 +240,7 @@ ArrayNode _parseArray(Parser parser, _ArrayPayload payload, StyleStr style) {
     ..endGroup()
     ..endGroup();
 
-  return ArrayNode(
+  return ArrayParseNode(
     mode: parser.mode,
     body: body,
     rowGaps: rowGaps,
@@ -261,14 +273,14 @@ void _registerArray() {
         final cols = colalign.map((nde) {
           final node = _assertSymbolNode(nde);
           final ca = node.text;
-          if ('lcr'.contains(ca)) {
-            return AlignSpec.align(ca);
+          if (ColumnAlignment.fromLetter(ca) case final align?) {
+            return AlignSpec.align(align);
           } else if (ca == '|') {
             return const AlignSpec.separator('|');
           } else if (ca == ':') {
             return const AlignSpec.separator(':');
           }
-          throw ParseError('Unknown column alignment: $ca');
+          throw KatexParseException('Unknown column alignment: $ca');
         }).toList();
         return _parseArray(
           context.parser,
@@ -304,13 +316,14 @@ void _registerSubarray() {
           final node = _assertSymbolNode(nde);
           final ca = node.text;
           // {subarray} only recognizes "l" & "c".
-          if ('lc'.contains(ca)) {
-            return AlignSpec.align(ca);
+          final align = ColumnAlignment.fromLetter(ca);
+          if (align != null && align != ColumnAlignment.right) {
+            return AlignSpec.align(align);
           }
-          throw ParseError('Unknown column alignment: $ca');
+          throw KatexParseException('Unknown column alignment: $ca');
         }).toList();
         if (cols.length > 1) {
-          throw ParseError('{subarray} can contain only one column');
+          throw KatexParseException('{subarray} can contain only one column');
         }
         final res = _parseArray(
           context.parser,
@@ -320,10 +333,10 @@ void _registerSubarray() {
             arraystretch: 0.5,
             maxNumCols: cols.length,
           ),
-          StyleStr.script,
+          MathStyle.script,
         );
         if (res.body.isNotEmpty && res.body[0].length > 1) {
-          throw ParseError('{subarray} can contain only one column');
+          throw KatexParseException('{subarray} can contain only one column');
         }
         return res;
       },
@@ -369,7 +382,7 @@ void _registerMatrix() {
         final parser = context.parser;
         final baseName = context.envName.replaceAll('*', '');
         final delimiters = _matrixDelimiters[baseName];
-        var colAlign = 'c';
+        var colAlign = ColumnAlignment.center;
         final isSmallMatrix = baseName == 'smallmatrix';
         final payload = _ArrayPayload(
           hskipBeforeAndAfter: false,
@@ -378,7 +391,7 @@ void _registerMatrix() {
           // and amsmath's narrow column separation — KaTeX's "a variant of
           // matrix with a smaller font size" means smaller glyphs.
           arraystretch: isSmallMatrix ? 0.5 : null,
-          colSeparationType: isSmallMatrix ? ColSeparationType.small : null,
+          colSeparationType: isSmallMatrix ? ColumnSeparationType.small : null,
         );
         if (context.envName.endsWith('*')) {
           parser.consumeSpaces();
@@ -386,10 +399,9 @@ void _registerMatrix() {
             parser
               ..consume()
               ..consumeSpaces();
-            colAlign = parser.fetch().text;
-            if (!'lcr'.contains(colAlign)) {
-              throw ParseError('Expected l or c or r');
-            }
+            colAlign =
+                ColumnAlignment.fromLetter(parser.fetch().text) ??
+                (throw KatexParseException('Expected l or c or r'));
             parser
               ..consume()
               ..consumeSpaces()
@@ -401,7 +413,7 @@ void _registerMatrix() {
         final res = _parseArray(
           parser,
           payload,
-          isSmallMatrix ? StyleStr.script : _dCellStyle(context.envName),
+          isSmallMatrix ? MathStyle.script : _dCellStyle(context.envName),
         );
         final numCols = res.body.fold<int>(
           0,
@@ -416,7 +428,7 @@ void _registerMatrix() {
         if (delimiters == null) {
           return resWithCols;
         }
-        return LeftRightNode(
+        return LeftRightParseNode(
           mode: context.mode,
           body: <ParseNode>[resWithCols],
           left: delimiters[0],
@@ -441,8 +453,8 @@ void _registerCases() {
         final payload = _ArrayPayload(
           arraystretch: 1.2,
           cols: <AlignSpec>[
-            const AlignSpec.align('l', pregap: 0, postgap: 1),
-            const AlignSpec.align('l', pregap: 0, postgap: 0),
+            const AlignSpec.align(ColumnAlignment.left, pregap: 0, postgap: 1),
+            const AlignSpec.align(ColumnAlignment.left, pregap: 0, postgap: 0),
           ],
         );
         final res = _parseArray(
@@ -450,7 +462,7 @@ void _registerCases() {
           payload,
           _dCellStyle(context.envName),
         );
-        return LeftRightNode(
+        return LeftRightParseNode(
           mode: context.mode,
           body: <ParseNode>[res],
           left: context.envName.contains('r') ? '.' : r'\{',
@@ -467,11 +479,13 @@ void _registerCases() {
 
 void _validateAmsEnvironmentContext(EnvContext context) {
   if (!context.parser.settings.displayMode) {
-    throw ParseError('{${context.envName}} can be used only in display mode.');
+    throw KatexParseException(
+      '{${context.envName}} can be used only in display mode.',
+    );
   }
 }
 
-ArrayNode _alignedHandler(EnvContext context, List<ParseNode> args) {
+ArrayParseNode _alignedHandler(EnvContext context, List<ParseNode> args) {
   if (!context.envName.contains('ed')) {
     _validateAmsEnvironmentContext(context);
   }
@@ -485,19 +499,19 @@ ArrayNode _alignedHandler(EnvContext context, List<ParseNode> args) {
       autoTag: isSplit ? null : _getAutoTag(context.envName),
       emptySingleRow: true,
       colSeparationType: context.envName.contains('at')
-          ? ColSeparationType.alignat
+          ? ColumnSeparationType.alignat
           : null,
       maxNumCols: isSplit ? 2 : null,
       leqno: context.parser.settings.leqno,
     ),
-    StyleStr.display,
+    MathStyle.display,
   );
 
   var numMaths = 0;
   var numCols = 0;
-  final emptyGroup = OrdGroupNode(mode: context.mode, body: <ParseNode>[]);
+  final emptyGroup = OrdGroupParseNode(mode: context.mode, body: <ParseNode>[]);
   final arg0 = args.isNotEmpty ? args[0] : null;
-  if (arg0 is OrdGroupNode) {
+  if (arg0 is OrdGroupParseNode) {
     final txt = StringBuffer();
     for (final node in arg0.body) {
       txt.write(_assertTextord(node).text);
@@ -515,7 +529,7 @@ ArrayNode _alignedHandler(EnvContext context, List<ParseNode> args) {
     if (!isAligned) {
       final curMaths = row.length / 2;
       if (numMaths < curMaths) {
-        throw ParseError(
+        throw KatexParseException(
           'Too many math in a row: expected $numMaths, but got $curMaths',
         );
       }
@@ -525,10 +539,10 @@ ArrayNode _alignedHandler(EnvContext context, List<ParseNode> args) {
   }
 
   for (var i = 0; i < numCols; ++i) {
-    var align = 'r';
+    var align = ColumnAlignment.right;
     var pregap = 0.0;
     if (i.isOdd) {
-      align = 'l';
+      align = ColumnAlignment.left;
     } else if (i > 0 && isAligned) {
       pregap = 1;
     }
@@ -543,8 +557,8 @@ ArrayNode _alignedHandler(EnvContext context, List<ParseNode> args) {
   return res.copyWith(
     cols: cols,
     colSeparationType: isAligned
-        ? ColSeparationType.align
-        : ColSeparationType.alignat,
+        ? ColumnSeparationType.align
+        : ColumnSeparationType.alignat,
   );
 }
 
@@ -578,7 +592,7 @@ void _registerAligned() {
 /// `&` is not an alignment point (KaTeX rejects it). `gather` is not
 /// numbered; `equation` is, and is a single-row environment (a `\\` inside it
 /// is an error, not a row break).
-ArrayNode _gatherHandler(
+ArrayParseNode _gatherHandler(
   EnvContext context,
   List<ParseNode> args, {
   required bool autoTag,
@@ -593,18 +607,20 @@ ArrayNode _gatherHandler(
   final res = _parseArray(
     context.parser,
     _ArrayPayload(
-      cols: centred ? <AlignSpec>[AlignSpec.align('c')] : null,
+      cols: centred
+          ? <AlignSpec>[AlignSpec.align(ColumnAlignment.center)]
+          : null,
       addJot: centred,
       autoTag: autoTag,
       emptySingleRow: true,
       maxNumCols: maxNumCols,
       leqno: context.parser.settings.leqno,
     )..singleRow = singleRow,
-    StyleStr.display,
+    MathStyle.display,
   );
   for (final row in res.body) {
     if (row.length > 1) {
-      throw ParseError(
+      throw KatexParseException(
         '{${context.envName}} does not allow & alignment points',
       );
     }

@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 void main() {
   group('getCharacterMetrics', () {
     test("'A' in Main-Regular matches KaTeX", () {
-      final m = getCharacterMetrics('A', 'Main-Regular', Mode.math);
+      final m = getCharacterMetrics('A', 'Main-Regular', ParseMode.math);
       expect(m, isNotNull);
       expect(m!.depth, 0.0);
       expect(m.height, 0.68333);
@@ -17,7 +17,7 @@ void main() {
     });
 
     test("'x' in Math-Italic matches KaTeX (has skew)", () {
-      final m = getCharacterMetrics('x', 'Math-Italic', Mode.math);
+      final m = getCharacterMetrics('x', 'Math-Italic', ParseMode.math);
       expect(m, isNotNull);
       expect(m!.height, 0.43056);
       expect(m.skew, 0.02778);
@@ -26,14 +26,14 @@ void main() {
 
     test('unknown font throws', () {
       expect(
-        () => getCharacterMetrics('A', 'No-Such-Font', Mode.math),
+        () => getCharacterMetrics('A', 'No-Such-Font', ParseMode.math),
         throwsArgumentError,
       );
     });
 
     test('codepoint overload agrees with string overload', () {
-      final a = getCharacterMetrics('A', 'Main-Regular', Mode.math);
-      final b = getCharacterMetricsByCode(65, 'Main-Regular', Mode.math);
+      final a = getCharacterMetrics('A', 'Main-Regular', ParseMode.math);
+      final b = getCharacterMetricsByCode(65, 'Main-Regular', ParseMode.math);
       expect(b, a);
     });
   });

@@ -152,7 +152,7 @@ bool _isGreek(_Character character) {
 /// The character [node] stands for, or `null` when it is not plain text.
 _Character? _characterOf(ParseNode node, Options options) {
   switch (node) {
-    case HtmlNode(:final attributes, body: [final inner])
+    case HtmlParseNode(:final attributes, body: [final inner])
         when attributes.length == 1 && attributes.containsKey('id'):
       final character = _characterOf(inner, options);
       return character == null
@@ -162,7 +162,7 @@ _Character? _characterOf(ParseNode node, Options options) {
               isDrawnByKatex: character.isDrawnByKatex,
               sourceId: attributes['id'],
             );
-    case SpacingNode(mode: Mode.text, :final text):
+    case SpacingParseNode(mode: ParseMode.text, :final text):
       return switch (text) {
         ' ' ||
         r'\ ' ||
@@ -171,9 +171,9 @@ _Character? _characterOf(ParseNode node, Options options) {
         r'\nobreakspace' => const _Character('\u00a0', isDrawnByKatex: true),
         _ => null,
       };
-    case TextOrdNode(mode: Mode.text, :final text) ||
-        AtomNode(mode: Mode.text, :final text):
-      final symbol = Symbols.lookup(Mode.text, text);
+    case TextOrdParseNode(mode: ParseMode.text, :final text) ||
+        AtomParseNode(mode: ParseMode.text, :final text):
+      final symbol = Symbols.lookup(ParseMode.text, text);
       final shown = symbol?.replace ?? text;
       // A command without a character of its own.
       if (shown.isEmpty || shown.length > 1 && shown.startsWith(r'\')) {
@@ -185,7 +185,7 @@ _Character? _characterOf(ParseNode node, Options options) {
       );
     // A letter such as `é`, which the parser took apart. KaTeX puts it
     // together again, but right-to-left text needs it back as a character.
-    case AccentNode(mode: Mode.text, :final label, :final base):
+    case AccentParseNode(mode: ParseMode.text, :final label, :final base):
       final mark = _marksByCommand[label];
       final letter = _characterOf(_onlyChild(base), options);
       return mark == null || letter == null
@@ -197,7 +197,7 @@ _Character? _characterOf(ParseNode node, Options options) {
 }
 
 ParseNode _onlyChild(ParseNode node) => switch (node) {
-  OrdGroupNode(body: [final child]) => _onlyChild(child),
+  OrdGroupParseNode(body: [final child]) => _onlyChild(child),
   _ => node,
 };
 

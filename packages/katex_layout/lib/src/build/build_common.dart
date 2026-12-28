@@ -5,12 +5,12 @@
 /// project's backend-agnostic [BoxNode] types from
 /// `package:katex_layout/src/box/box_node.dart`:
 ///
-///  * [makeSymbol] / [mathsym] / [makeOrd] → [GlyphNode] (or [HBox] for
+///  * [makeSymbol] / [mathsym] / [makeOrd] → [GlyphNode] (or [HBoxNode] for
 ///    ligature deconstruction).
 ///  * [makeGlyph] → [GlyphNode].
 ///  * [makeSpan] → [SpanNode].
-///  * [makeFragment] → [HBox].
-///  * [makeVList] → [VList] (reusing the box tree's existing VList positioning;
+///  * [makeFragment] → [HBoxNode].
+///  * [makeVList] → [VListNode] (reusing the box tree's existing VListNode positioning;
 ///    KaTeX's strut/`pstrut` machinery is a DOM detail and is not reproduced).
 ///  * [makeLineSpan] → [RuleNode].
 ///
@@ -42,7 +42,7 @@ class SymbolLookup {
 /// substitution) and then resolves its metrics in [fontName].
 ///
 /// Faithful port of KaTeX's `lookupSymbol`.
-SymbolLookup lookupSymbol(String value, String fontName, Mode mode) {
+SymbolLookup lookupSymbol(String value, String fontName, ParseMode mode) {
   final entry = Symbols.lookup(mode, value);
   final resolved = entry?.replace ?? value;
   return SymbolLookup(resolved, getCharacterMetrics(resolved, fontName, mode));
@@ -58,7 +58,7 @@ SymbolLookup lookupSymbol(String value, String fontName, Mode mode) {
 GlyphNode? makeSymbol(
   String value,
   String fontName,
-  Mode mode, {
+  ParseMode mode, {
   Options? options,
 }) {
   final lookup = lookupSymbol(value, fontName, mode);
@@ -70,7 +70,7 @@ GlyphNode? makeSymbol(
   }
 
   var italic = metrics.italic;
-  if (mode == Mode.text || (options != null && options.font == 'mathit')) {
+  if (mode == ParseMode.text || (options != null && options.font == 'mathit')) {
     italic = 0;
   }
 
@@ -98,7 +98,7 @@ GlyphNode? makeSymbol(
 GlyphNode missingMetricsGlyph({
   required String value,
   required String fontName,
-  required Mode mode,
+  required ParseMode mode,
   Options? options,
 }) {
   final resolved = lookupSymbol(value, fontName, mode).value;
@@ -125,7 +125,7 @@ GlyphNode missingMetricsGlyph({
 ///
 /// Never returns `null`: like KaTeX, a character without font metrics becomes
 /// a zero-size glyph (see [missingMetricsGlyph]), not an empty span.
-GlyphNode mathsym(String value, Mode mode, Options options) {
+GlyphNode mathsym(String value, ParseMode mode, Options options) {
   // Special-case for boldsymbol with bold +/-, and for the `\\` textord which
   // is not in the text symbol table.
   if (options.font == 'boldsymbol' &&
@@ -164,7 +164,7 @@ GlyphNode mathsym(String value, Mode mode, Options options) {
 GlyphNode? makeGlyph(
   String value,
   KatexFont font,
-  Mode mode, {
+  ParseMode mode, {
   Options? options,
 }) => makeSymbol(value, font.fontName, mode, options: options);
 
@@ -177,7 +177,7 @@ class _BoldSymbol {
 
 /// Faithful port of KaTeX's `boldSymbol`: choose `Math-BoldItalic`/`boldsymbol`
 /// when available, else fall back to `Main-Bold`/`mathbf`.
-_BoldSymbol _boldSymbol(String value, Mode mode, bool isTextord) {
+_BoldSymbol _boldSymbol(String value, ParseMode mode, bool isTextord) {
   if (!isTextord &&
       lookupSymbol(value, 'Math-BoldItalic', mode).metrics != null) {
     return const _BoldSymbol('Math-BoldItalic', 'boldsymbol');
@@ -193,14 +193,14 @@ _BoldSymbol _boldSymbol(String value, Mode mode, bool isTextord) {
 /// `AMS-Regular` for ams textords). Wide (surrogate-pair) characters are not
 /// yet supported and fall through to the default-font path.
 ///
-/// [isTextord] selects the textord vs mathord behaviour. Returns an [HBox] only
+/// [isTextord] selects the textord vs mathord behaviour. Returns an [HBoxNode] only
 /// when deconstructing a monospace ligature; otherwise a [GlyphNode] (or `null`
 /// if no metrics are available anywhere — should not happen for valid input).
 /// Never returns `null`: like KaTeX, a character without font metrics
 /// becomes a zero-size glyph (see [missingMetricsGlyph]), not an empty span.
 BoxNode makeOrd(
   String text,
-  Mode mode,
+  ParseMode mode,
   Options options, {
   required bool isTextord,
 }) {
@@ -210,7 +210,8 @@ BoxNode makeOrd(
   final fontShape = options.fontShape;
 
   // Math mode or old font (i.e. \rm).
-  final useFont = mode == Mode.math || (mode == Mode.text && font.isNotEmpty);
+  final useFont =
+      mode == ParseMode.math || (mode == ParseMode.text && font.isNotEmpty);
   final fontOrFamily = useFont ? font : fontFamily;
 
   if (fontOrFamily.isNotEmpty) {
@@ -300,9 +301,9 @@ SpanNode makeSpan(
 }
 
 /// Makes a horizontal grouping of [children] with no presentation metadata.
-/// Faithful port of KaTeX's `makeFragment` (→ [HBox]; dimensions computed by
-/// [HBox] itself).
-HBox makeFragment(List<BoxNode> children) => HBox(children);
+/// Faithful port of KaTeX's `makeFragment` (→ [HBoxNode]; dimensions computed by
+/// [HBoxNode] itself).
+HBoxNode makeFragment(List<BoxNode> children) => HBoxNode(children);
 
 /// Wraps [elem] with optional leading ([left]) and trailing ([right]) kern
 /// margins, modelling KaTeX's `marginLeft`/`marginRight`. Returns [elem]
@@ -335,17 +336,17 @@ RuleNode makeLineSpan(Options options, {double? thickness, double width = 0}) {
 /// `VListParam.positionType`.
 typedef VListPositionTypeAlias = VListPositionType;
 
-/// Makes a [VList] by stacking [children] using [positionType]. This delegates
-/// directly to the box tree's [VList], which already implements KaTeX's
+/// Makes a [VListNode] by stacking [children] using [positionType]. This delegates
+/// directly to the box tree's [VListNode], which already implements KaTeX's
 /// `getVListChildrenAndDepth` + layout math (kern derivation for
 /// `individualShift`, depth/height from minPos/maxPos). We do NOT reimplement
 /// the positioning here — KaTeX's `pstrut`/strut/two-row machinery is a DOM
 /// rendering detail with no effect on the logical height/depth.
-VList makeVList({
+VListNode makeVList({
   required VListPositionType positionType,
   required List<VListChild> children,
   double positionData = 0,
-}) => VList(
+}) => VListNode(
   positionType: positionType,
   children: children,
   positionData: positionData,
@@ -355,21 +356,21 @@ VList makeVList({
 /// helper (→ [KernNode]).
 KernNode makeKern(double size) => KernNode(size);
 
-/// Horizontally centers [box] within [targetWidth] by wrapping it in an [HBox]
+/// Horizontally centers [box] within [targetWidth] by wrapping it in an [HBoxNode]
 /// padded with equal leading/trailing kerns.
 ///
 /// KaTeX centers fraction numerators/denominators and big-operator limits via
 /// CSS (`text-align: center` on the full-width vlist column). The box tree has
 /// no CSS, so the equivalent is to pad each narrower row to the column width
-/// with symmetric kerns; the resulting [HBox] keeps the same total width
-/// ([targetWidth]) so the surrounding [VList] width is unchanged. A box that is
+/// with symmetric kerns; the resulting [HBoxNode] keeps the same total width
+/// ([targetWidth]) so the surrounding [VListNode] width is unchanged. A box that is
 /// already at least [targetWidth] wide is returned unchanged.
 BoxNode centerInWidth(BoxNode box, double targetWidth) {
   final pad = (targetWidth - box.width) / 2;
   if (pad <= 0) {
     return box;
   }
-  return HBox([KernNode(pad), box, KernNode(pad)]);
+  return HBoxNode([KernNode(pad), box, KernNode(pad)]);
 }
 
 // ---------------------------------------------------------------------------

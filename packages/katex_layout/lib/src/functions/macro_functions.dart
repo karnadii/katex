@@ -105,7 +105,7 @@ void ensureMacrosRegistered() {
       if (token.text.startsWith(r'\')) {
         number = token.text.codeUnitAt(1);
       } else if (token.text == 'EOF') {
-        throw ParseError(r'\char` missing argument');
+        throw KatexParseException(r'\char` missing argument');
       } else {
         number = token.text.codeUnitAt(0);
       }
@@ -116,7 +116,7 @@ void ensureMacrosRegistered() {
       // Parse a number in the given base, starting with the first token.
       final first = _digitToNumber[token.text];
       if (first == null || first >= base) {
-        throw ParseError('Invalid base-$base digit ${token.text}');
+        throw KatexParseException('Invalid base-$base digit ${token.text}');
       }
       number = first;
       int? digit;
@@ -194,13 +194,15 @@ String _newcommand(
   final exp = context as MacroExpander;
   var arg = exp.consumeArg().tokens;
   if (arg.length != 1) {
-    throw ParseError(r"\newcommand's first argument must be a macro name");
+    throw KatexParseException(
+      r"\newcommand's first argument must be a macro name",
+    );
   }
   final name = arg[0].text;
 
   final exists = context.isDefined(name);
   if (exists && !existsOK) {
-    throw ParseError(
+    throw KatexParseException(
       r'\newcommand{'
       '$name'
       '} attempting to redefine $name; '
@@ -208,7 +210,7 @@ String _newcommand(
     );
   }
   if (!exists && !nonexistsOK) {
-    throw ParseError(
+    throw KatexParseException(
       r'\renewcommand{'
       '$name'
       '} when command $name does not yet exist; '
@@ -227,7 +229,7 @@ String _newcommand(
     }
     final text = argText.toString();
     if (!RegExp(r'^\s*[0-9]+\s*$').hasMatch(text)) {
-      throw ParseError('Invalid number of arguments: $text');
+      throw KatexParseException('Invalid number of arguments: $text');
     }
     numArgs = int.parse(text.trim());
     arg = exp.consumeArg().tokens;

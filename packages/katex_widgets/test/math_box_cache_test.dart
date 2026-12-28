@@ -46,7 +46,7 @@ void main() {
       final cache = MathBoxCache();
       expect(
         () => cache.resolve(r'\frac{a}{', options: const KatexOptions()),
-        throwsA(isA<ParseError>()),
+        throwsA(isA<KatexParseException>()),
       );
       expect(cache.length, 0);
     });
@@ -69,7 +69,10 @@ void main() {
       const lenient = KatexOptions(throwOnError: false);
       final box = cache.resolve(r'\frac{a}{', options: lenient);
       expect(cache.resolve(r'\frac{a}{', options: lenient), same(box));
-      expect(() => cache.resolve(r'\frac{a}{'), throwsA(isA<ParseError>()));
+      expect(
+        () => cache.resolve(r'\frac{a}{'),
+        throwsA(isA<KatexParseException>()),
+      );
       expect(cache.length, 1);
     });
 

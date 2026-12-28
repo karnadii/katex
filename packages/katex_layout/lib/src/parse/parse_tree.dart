@@ -12,7 +12,7 @@ import 'package:katex_layout/src/types.dart';
 ///
 /// Faithful port of KaTeX's `parseTree`, including the `\tag`/`\df@tag`
 /// wrapping path: a top-level `\tag{…}` wraps the whole formula in a
-/// [TagNode], and tags outside display equations are a parse error. The
+/// [TagParseNode], and tags outside display equations are a parse error. The
 /// cleanup of color/tag macros is preserved so repeated calls don't leak
 /// state.
 List<ParseNode> parseTree(String tex, Settings settings) {
@@ -39,11 +39,11 @@ List<ParseNode> parseTree(String tex, Settings settings) {
         parser.gullet.macros.current.remove(r'\df@tag');
         return tree;
       }
-      throw ParseError(r'\tag works only in display equations');
+      throw KatexParseException(r'\tag works only in display equations');
     }
     return [
-      TagNode(
-        mode: Mode.text,
+      TagParseNode(
+        mode: ParseMode.text,
         body: tree,
         tag: parser.subparse([Token(r'\df@tag')]),
       ),
@@ -57,18 +57,21 @@ List<ParseNode> parseTree(String tex, Settings settings) {
 ///
 /// KaTeX's `renderError` does the same with an HTML span.
 List<ParseNode> errorTree(String tex, String color) => [
-  ColorNode(
-    mode: Mode.math,
+  ColorParseNode(
+    mode: ParseMode.math,
     color: color,
     body: [
-      TextNode(
-        mode: Mode.math,
+      TextParseNode(
+        mode: ParseMode.math,
         body: [
           for (final rune in tex.trim().runes)
             if (_isWhitespace(rune))
-              const SpacingNode(mode: Mode.text, text: ' ')
+              const SpacingParseNode(mode: ParseMode.text, text: ' ')
             else
-              TextOrdNode(mode: Mode.text, text: String.fromCharCode(rune)),
+              TextOrdParseNode(
+                mode: ParseMode.text,
+                text: String.fromCharCode(rune),
+              ),
         ],
       ),
     ],

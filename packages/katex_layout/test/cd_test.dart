@@ -11,14 +11,14 @@ List<SpanNode> spansWithClass(BoxNode root, String cls) {
   void walk(BoxNode node) {
     if (node is SpanNode && node.classes.contains(cls)) out.add(node);
     final children = switch (node) {
-      HBox(:final children) => children,
+      HBoxNode(:final children) => children,
       SpanNode(:final children) => children,
       _ => const <BoxNode>[],
     };
     for (final child in children) {
       walk(child);
     }
-    if (node is VList) {
+    if (node is VListNode) {
       for (final position in node.positions) {
         walk(position.box);
       }
@@ -39,14 +39,14 @@ String ink(BoxNode root) {
       return;
     }
     final children = switch (node) {
-      HBox(:final children) => children,
+      HBoxNode(:final children) => children,
       SpanNode(:final children) => children,
       _ => const <BoxNode>[],
     };
     for (final child in children) {
       walk(child);
     }
-    if (node is VList) {
+    if (node is VListNode) {
       for (final position in node.positions) {
         walk(position.box);
       }
@@ -125,7 +125,7 @@ void main() {
       expect(
         () => renderToBox(r'\begin{CD} A @? B \end{CD}', options: disp),
         throwsA(
-          isA<ParseError>().having(
+          isA<KatexParseException>().having(
             (e) => e.message,
             'message',
             contains('Expected one of'),
@@ -138,7 +138,7 @@ void main() {
       expect(
         () => renderToBox(r'\begin{CD} A @> B \end{CD}', options: disp),
         throwsA(
-          isA<ParseError>().having(
+          isA<KatexParseException>().having(
             (e) => e.message,
             'message',
             contains('to complete a CD arrow'),
@@ -150,7 +150,7 @@ void main() {
     test('an @ inside a label is a parse error', () {
       expect(
         () => renderToBox(r'\begin{CD} A @>x@y>> B \end{CD}', options: disp),
-        throwsA(isA<ParseError>()),
+        throwsA(isA<KatexParseException>()),
       );
     });
   });

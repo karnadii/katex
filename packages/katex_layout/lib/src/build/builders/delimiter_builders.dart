@@ -31,7 +31,7 @@ import 'package:katex_layout/src/symbols/symbols.dart';
 /// Registers the delimsizing builder (`\bigl`/`\Big`/…) into [registry].
 void registerDelimiterBuilders(Map<String, GroupBuilder> registry) {
   registry['delimsizing'] = (node, options) {
-    final group = node as DelimsizingNode;
+    final group = node as DelimsizingParseNode;
     final mclass = mclassName(group.mclass);
     if (group.delim == '.') {
       return makeSpan(const [], classes: [mclass]);
@@ -44,7 +44,7 @@ void registerDelimiterBuilders(Map<String, GroupBuilder> registry) {
   };
   // 'leftright' is registered here too, since it depends on the delim makers.
   registry['leftright'] = (node, options) =>
-      _buildLeftRight(node as LeftRightNode, options);
+      _buildLeftRight(node as LeftRightParseNode, options);
 }
 
 // Replacement of < / > with angle brackets in delimiters.
@@ -58,8 +58,8 @@ String _normalizeDelim(String delim) {
 }
 
 // Metrics of a delimiter glyph in a given metrics font.
-CharacterMetrics _getMetrics(String symbol, String font, Mode mode) {
-  final entry = Symbols.lookup(Mode.math, symbol);
+CharacterMetrics _getMetrics(String symbol, String font, ParseMode mode) {
+  final entry = Symbols.lookup(ParseMode.math, symbol);
   final replace = entry?.replace ?? symbol;
   final metrics = getCharacterMetrics(replace, font, mode);
   if (metrics == null) {
@@ -80,7 +80,7 @@ BoxNode _makeSmallDelim(
   Style style,
   bool center,
   Options options,
-  Mode mode,
+  ParseMode mode,
 ) {
   final styled = options.havingBaseStyle(style);
   final glyph = makeSymbol(delim, 'Main-Regular', mode, options: styled);
@@ -94,7 +94,7 @@ BoxNode _makeLargeDelim(
   int size,
   bool center,
   Options options,
-  Mode mode,
+  ParseMode mode,
 ) {
   final styled = options.havingBaseStyle(Style.TEXT);
   final glyph = makeSymbol(delim, 'Size$size-Regular', mode, options: styled);
@@ -296,7 +296,7 @@ BoxNode _makeGlyphStackedDelim(
   double heightTotal, {
   required bool center,
   required Options options,
-  required Mode mode,
+  required ParseMode mode,
 }) {
   BoxNode part(String symbol) {
     final glyph = makeSymbol(symbol, 'Size1-Regular', mode);
@@ -366,7 +366,7 @@ BoxNode? _makeStackedDelim(
   double heightTotal, {
   required bool center,
   required Options options,
-  required Mode mode,
+  required ParseMode mode,
 }) {
   final glyphs = _glyphStacks[delim];
   if (glyphs != null) {
@@ -552,7 +552,11 @@ _Delim _traverseSequence(
     if (delimType.kind == _DelimKind.stack) {
       break;
     }
-    final metrics = _getMetrics(delim, _delimTypeToFont(delimType), Mode.math);
+    final metrics = _getMetrics(
+      delim,
+      _delimTypeToFont(delimType),
+      ParseMode.math,
+    );
     var heightDepth = metrics.height + metrics.depth;
     if (delimType.kind == _DelimKind.small) {
       final newOptions = options.havingBaseStyle(delimType.style);
@@ -573,7 +577,7 @@ BoxNode makeCustomSizedDelim(
   double height, {
   required bool center,
   required Options options,
-  required Mode mode,
+  required ParseMode mode,
 }) {
   final delim = _normalizeDelim(delimRaw);
 
@@ -612,7 +616,12 @@ BoxNode makeCustomSizedDelim(
 const List<double> sizeToMaxHeight = [0, 1.2, 1.8, 2.4, 3.0];
 
 /// Builds a manually-sized delimiter (`\bigl` etc.). Port of `makeSizedDelim`.
-BoxNode makeSizedDelim(String delimRaw, int size, Options options, Mode mode) {
+BoxNode makeSizedDelim(
+  String delimRaw,
+  int size,
+  Options options,
+  ParseMode mode,
+) {
   final delim = _normalizeDelim(delimRaw);
   if (_stackLargeDelimiters.contains(delim) ||
       _stackNeverDelimiters.contains(delim)) {
@@ -637,7 +646,7 @@ BoxNode makeLeftRightDelim(
   double height,
   double depth,
   Options options,
-  Mode mode,
+  ParseMode mode,
 ) {
   final axisHeight = options.fontMetrics().axisHeight * options.sizeMultiplier;
   const delimiterFactor = 901;
@@ -660,17 +669,17 @@ BoxNode makeLeftRightDelim(
 // leftright
 // ---------------------------------------------------------------------------
 
-BoxNode _buildLeftRight(LeftRightNode group, Options options) {
+BoxNode _buildLeftRight(LeftRightParseNode group, Options options) {
   // A `\middle` delimiter is sized to the height of the *rest* of the
   // group, so the content around it is measured first. When there is no
   // `\middle` this is the ordinary single-pass build.
-  final middles = group.body.whereType<MiddleNode>().toList();
+  final middles = group.body.whereType<MiddleParseNode>().toList();
   final hasMiddle = middles.isNotEmpty;
 
   List<BoxNode> buildParts() {
     final parts = <BoxNode>[];
     for (final node in group.body) {
-      if (node is MiddleNode) continue;
+      if (node is MiddleParseNode) continue;
       parts.addAll(
         buildExpression(
           <ParseNode>[node],
@@ -704,7 +713,7 @@ BoxNode _buildLeftRight(LeftRightNode group, Options options) {
   final middleBoxes = <BoxNode>[];
   if (hasMiddle) {
     for (final node in group.body) {
-      if (node is! MiddleNode) continue;
+      if (node is! MiddleParseNode) continue;
       middleBoxes.add(
         withAtomClass(
           makeLeftRightDelim(
@@ -754,7 +763,7 @@ BoxNode _buildLeftRight(LeftRightNode group, Options options) {
   if (hasMiddle) {
     var middleIndex = 0;
     for (final node in group.body) {
-      if (node is MiddleNode) {
+      if (node is MiddleParseNode) {
         content.add(middleBoxes[middleIndex++]);
         continue;
       }

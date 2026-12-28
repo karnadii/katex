@@ -18,9 +18,9 @@ import 'package:katex_layout/src/types.dart';
 
 /// Registers the op/operatorname builders into [registry].
 void registerOpBuilders(Map<String, GroupBuilder> registry) {
-  registry['op'] = (node, options) => _buildOp(node as OpNode, options);
+  registry['op'] = (node, options) => _buildOp(node as OpParseNode, options);
   registry['operatorname'] = (node, options) =>
-      _buildOperatorName(node as OperatorNameNode, options);
+      _buildOperatorName(node as OperatorNameParseNode, options);
 }
 
 const Set<String> _noSuccessor = {r'\smallint'};
@@ -79,7 +79,7 @@ class _OpBase {
   final double italic;
 }
 
-_OpBase _buildOpBase(OpNode group, Options options) {
+_OpBase _buildOpBase(OpParseNode group, Options options) {
   final style = options.style;
   var large = false;
   if (style.size == Style.DISPLAY.size &&
@@ -98,11 +98,11 @@ _OpBase _buildOpBase(OpNode group, Options options) {
       // with an oval overlay. Falls back to the bare base glyph when the
       // overlay geometry is unavailable.
       final baseGlyph =
-          makeSymbol(overlayBase, fontName, Mode.math, options: options) ??
+          makeSymbol(overlayBase, fontName, ParseMode.math, options: options) ??
           missingMetricsGlyph(
             value: overlayBase,
             fontName: fontName,
-            mode: Mode.math,
+            mode: ParseMode.math,
             options: options,
           );
       base = _overlayOval(group.name!, baseGlyph, large) ?? baseGlyph;
@@ -111,7 +111,7 @@ _OpBase _buildOpBase(OpNode group, Options options) {
       final glyph = makeSymbol(
         group.name!,
         fontName,
-        Mode.math,
+        ParseMode.math,
         options: options,
       );
       if (glyph != null) {
@@ -147,7 +147,7 @@ _OpBase _buildOpBase(OpNode group, Options options) {
   return _OpBase(base, slant, baseShift, italic);
 }
 
-BoxNode _buildOp(OpNode group, Options options) {
+BoxNode _buildOp(OpParseNode group, Options options) {
   final opBase = _buildOpBase(group, options);
   // No limits to attach (bare op): apply the base shift as a vertical shift.
   if (opBase.baseShift != 0) {
@@ -172,8 +172,8 @@ BoxNode _buildOp(OpNode group, Options options) {
 /// [_buildOpSideSupSub]. The slanted integral sign needs its italic correction
 /// folded into the subscript so the sub tucks down-right under the slant rather
 /// than overlapping it.
-BoxNode buildOpSupSub(SupSubNode grp, Options options) {
-  final group = grp.base! as OpNode;
+BoxNode buildOpSupSub(SupSubParseNode grp, Options options) {
+  final group = grp.base! as OpParseNode;
   final opBase = _buildOpBase(group, options);
 
   // Mirror supsub.js's htmlBuilderDelegate: limits ops stack above/below when
@@ -206,7 +206,11 @@ BoxNode buildOpSupSub(SupSubNode grp, Options options) {
 // supsub builder can't see the glyph's italic correction; we apply it here as
 // the subscript's left margin (KaTeX's `marginLeft = -base.italic`) so the
 // subscript tucks under the slanted integral sign instead of overlapping it.
-BoxNode _buildOpSideSupSub(SupSubNode grp, _OpBase opBase, Options options) {
+BoxNode _buildOpSideSupSub(
+  SupSubParseNode grp,
+  _OpBase opBase,
+  Options options,
+) {
   final metrics = options.fontMetrics();
   // The op base carries its own vertical centering (baseShift) inside its box,
   // so we treat it as the supsub base directly. (KaTeX applies baseShift to the
@@ -346,19 +350,19 @@ BoxNode _buildOpSideSupSub(SupSubNode grp, _OpBase opBase, Options options) {
   );
 }
 
-BoxNode _buildOperatorName(OperatorNameNode group, Options options) {
+BoxNode _buildOperatorName(OperatorNameParseNode group, Options options) {
   final base = _buildOperatorNameBase(group, options);
   return withAtomClass(base, 'mop', options: options);
 }
 
-BoxNode _buildOperatorNameBase(OperatorNameNode group, Options options) {
+BoxNode _buildOperatorNameBase(OperatorNameParseNode group, Options options) {
   if (group.body.isEmpty) {
     return makeSpan(const [], options: options);
   }
   // Map symbol children to textords (per amsopn).
   final body = group.body.map<ParseNode>((child) {
     if (child is SymbolParseNode) {
-      return TextOrdNode(mode: child.mode, text: child.text);
+      return TextOrdParseNode(mode: child.mode, text: child.text);
     }
     return child;
   }).toList();
@@ -372,8 +376,8 @@ BoxNode _buildOperatorNameBase(OperatorNameNode group, Options options) {
 
 /// Builds an `operatorname` that is the base of a `supsub`. Port of
 /// operatorname.htmlBuilder's supsub path.
-BoxNode buildOperatorNameSupSub(SupSubNode grp, Options options) {
-  final group = grp.base! as OperatorNameNode;
+BoxNode buildOperatorNameSupSub(SupSubParseNode grp, Options options) {
+  final group = grp.base! as OperatorNameParseNode;
   final base = _buildOperatorNameBase(group, options);
   return _assembleSupSub(base, grp.sup, grp.sub, options, options.style, 0, 0);
 }

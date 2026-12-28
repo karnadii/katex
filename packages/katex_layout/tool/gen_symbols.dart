@@ -86,9 +86,11 @@ process.stdout.write(JSON.stringify({math: s["math"], text: s["text"]}));
       ..writeln("import 'package:katex_layout/src/symbols/symbols.dart';")
       ..writeln()
       ..writeln(
-        '/// Symbol tables keyed by [Mode], mirroring KaTeX `symbols[mode][name]`.',
+        '/// Symbol tables keyed by [ParseMode], mirroring KaTeX `symbols[mode][name]`.',
       )
-      ..writeln('const Map<Mode, Map<String, SymbolData>> symbolsTable = {')
+      ..writeln(
+        'const Map<ParseMode, Map<String, SymbolData>> symbolsTable = {',
+      )
       ..write(_emitMode('math', math))
       ..write(_emitMode('text', text))
       ..writeln('};');
@@ -105,7 +107,7 @@ process.stdout.write(JSON.stringify({math: s["math"], text: s["text"]}));
 }
 
 String _emitMode(String mode, Map<String, dynamic> entries) {
-  final buffer = StringBuffer()..writeln('  Mode.$mode: {');
+  final buffer = StringBuffer()..writeln('  ParseMode.$mode: {');
   // Stable, deterministic ordering for clean diffs.
   final keys = entries.keys.toList()..sort();
   for (final name in keys) {
@@ -117,7 +119,7 @@ String _emitMode(String mode, Map<String, dynamic> entries) {
       ..write('    ${_dartString(name)}: ')
       ..write('SymbolData(')
       ..write('Font.${_fontEnum(font)}, ')
-      ..write('Group.${_groupEnum(group)}, ')
+      ..write('SymbolGroup.${_groupEnum(group)}, ')
       ..write(replace == null ? 'null' : _dartString(replace))
       ..writeln('),');
   }

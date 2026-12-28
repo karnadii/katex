@@ -25,15 +25,15 @@ void main() {
 
   // Wrap a long expression: `maxWidth` is a budget in EM, and breaks land only
   // at TeX's opportunities — after a top-level binary operator or relation, or
-  // an explicit \allowbreak. The root is then a VList of lines.
+  // an explicit \allowbreak. The root is then a VListNode of lines.
   final wrapped = renderToBox(r'a + b + c = d + e + f', options: const KatexOptions(maxWidth: 8));
 }
 ```
 
 ### Errors
 
-`renderToBox` and `renderToSvg` throw a `ParseError` for source they cannot parse. With
-`KatexOptions(throwOnError: false)` they show that source in `errorColor` instead, and an unknown
+`renderToBox` and `renderToSvg` throw a `KatexParseException` for source they cannot parse. With
+`KatexOptions(throwOnError: false)` they show that source in red instead, and an unknown
 command is red in the middle of an otherwise good formula.
 
 ### Macros, strictness and trust
@@ -58,7 +58,7 @@ void draw(BoxNode node) {
   switch (node) {
     case GlyphNode(:final text, :final font):
       // …
-    case HBox(:final children):
+    case HBoxNode(:final children):
       children.forEach(draw);
     // …
     case _:
@@ -79,7 +79,7 @@ dart run katex_layout --display "\int_0^1 x^2\,dx" -o integral.svg
 ## How it works
 
 `Lexer → MacroExpander → Parser → parse-node AST → builders → box tree → SVG`. The box tree
-(`BoxNode`: `GlyphNode`, `HBox`, `VList`, `RuleNode`, `SpanNode`, `SvgPathNode`) is the primary
+(`BoxNode`: `GlyphNode`, `HBoxNode`, `VListNode`, `RuleNode`, `SpanNode`, `SvgPathNode`) is the primary
 public model — both the SVG serializer and the separate [`katex_widgets`](https://github.com/karnadii/katex/tree/main/packages/katex_widgets)
 Flutter painter are pure consumers of it. Box dimensions are verified against original KaTeX
 (pinned 0.17.0).

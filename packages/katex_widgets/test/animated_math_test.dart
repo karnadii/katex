@@ -38,7 +38,7 @@ Future<({ByteData rgba, int width, int height})> _rasterizeReveal(
                 painter: KatexBoxPainter(
                   root,
                   fontSize: fontSize,
-                  inkPadEm: kInkOverflowPadEm,
+                  inkPadEm: KatexBoxPainter.inkOverflowPadEm,
                   animationMode: mode,
                   progress: AlwaysStoppedAnimation<double>(t),
                 ),
@@ -215,7 +215,7 @@ void main() {
         home: Center(child: AnimatedMath(r'\frac{a}{', throwOnError: true)),
       ),
     );
-    expect(tester.takeException(), isA<ParseError>());
+    expect(tester.takeException(), isA<KatexParseException>());
   });
 
   group('step pacing (stepDuration)', () {

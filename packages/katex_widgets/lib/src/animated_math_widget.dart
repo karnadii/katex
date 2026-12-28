@@ -96,8 +96,8 @@ class AnimatedMath extends StatefulWidget {
 
   /// Your macros, [KatexOptions.trust] and the other options of KaTeX.
   ///
-  /// Its `displayMode`, `throwOnError` and `maxWidth` are not used: the widget
-  /// has its own.
+  /// Its `displayMode`, `fontSize`, `throwOnError` and `maxWidth` are not used:
+  /// the widget has its own.
   final KatexOptions? options;
 
   /// Whether to wrap a formula that is wider than the widget may be.

@@ -7,7 +7,7 @@
 /// relying on CSS `.newline { display: block }` to break the line. The box tree
 /// has no CSS, so the actual line break is performed in `build_expression.dart`
 /// (`buildHTML` splits the expression on `cr` nodes and stacks the lines in a
-/// VList). This builder only produces the equivalent marker span, so a lone
+/// VListNode). This builder only produces the equivalent marker span, so a lone
 /// `\\`/`\cr` inside a sub-group (where line-splitting does not apply) still
 /// builds to a harmless zero-size `mspace`.
 library;
@@ -20,10 +20,11 @@ import 'package:katex_layout/src/build/options.dart';
 
 /// Registers the cr builder into [registry].
 void registerCrBuilder(Map<String, GroupBuilder> registry) {
-  registry['cr'] = (node, options) => _buildCr(node as ast.CrNode, options);
+  registry['cr'] = (node, options) =>
+      _buildCr(node as ast.CrParseNode, options);
 }
 
-BoxNode _buildCr(ast.CrNode group, Options options) {
+BoxNode _buildCr(ast.CrParseNode group, Options options) {
   final classes = <String>['mspace'];
   if (group.newLine) {
     classes.add('newline');

@@ -82,7 +82,7 @@ class Settings {
   /// Render display math flush left.
   final bool fleqn;
 
-  /// Render errors instead of throwing a [ParseError] when encountering one.
+  /// Render errors instead of throwing a [KatexParseException] when encountering one.
   final bool throwOnError;
 
   /// The color (CSS string) used to render errors when [throwOnError] is false.
@@ -184,7 +184,7 @@ class Settings {
       return;
     }
     if (strict == true || strict == 'error') {
-      throw ParseError(
+      throw KatexParseException(
         "LaTeX-incompatible input and strict mode is set to 'error': "
         '$errorMsg [$errorCode]',
         loc: token?.loc,

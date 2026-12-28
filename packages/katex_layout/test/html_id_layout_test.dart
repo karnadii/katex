@@ -1,6 +1,6 @@
 // Acceptance test for ADR-002 §1: preserving \htmlId on the box tree.
 //
-// Wrapping every leaf atom in an id-carrying HtmlNode must not change the
+// Wrapping every leaf atom in an id-carrying HtmlParseNode must not change the
 // rendered layout: the root dimensions and the positions of every glyph stay
 // identical (within 1e-6 em). Structural builders (frac, sqrt, supsub,
 // left/right, big-op-with-limits) are left intact — they are not leaf atoms and
@@ -45,7 +45,7 @@ BoxNode _renderTrusted(String tex, {required bool displayMode}) {
 }
 
 // Recursively asserts that the two trees have the same shape and the same
-// dimensions (and, for scalar/leaf fields, the same values). Since HBoxes and
+// dimensions (and, for scalar/leaf fields, the same values). Since HBoxNodes and
 // SpanNodes lay their children out left-to-right and VLists apply their stored
 // baseline shifts, equal structure + equal dimensions implies equal glyph
 // positions; the explicit glyph-position check below makes that concrete.
@@ -81,8 +81,8 @@ void _expectSameBox(BoxNode expected, BoxNode actual, String path) {
         isDashed,
         reason: '$path: dashed rule',
       );
-    case HBox(:final children):
-      final a = actual as HBox;
+    case HBoxNode(:final children):
+      final a = actual as HBoxNode;
       expect(a.children.length, children.length, reason: '$path: child count');
       for (var i = 0; i < children.length; i++) {
         _expectSameBox(children[i], a.children[i], '$path/hbox[$i]');
@@ -105,8 +105,8 @@ void _expectSameBox(BoxNode expected, BoxNode actual, String path) {
       for (var i = 0; i < children.length; i++) {
         _expectSameBox(children[i], a.children[i], '$path/span[$i]');
       }
-    case VList(:final children, :final positions):
-      final a = actual as VList;
+    case VListNode(:final children, :final positions):
+      final a = actual as VListNode;
       expect(
         a.children.length,
         children.length,
@@ -169,7 +169,7 @@ void _expectSameBox(BoxNode expected, BoxNode actual, String path) {
 }
 
 // Flattens the tree into (codepoint, font, x, baseline-y) glyph placements.
-// x advances by each child's width inside horizontal groups; a VList's child
+// x advances by each child's width inside horizontal groups; a VListNode's child
 // baseline is shifted down by the VListPosition.shift.
 List<(int, String, double, double)> _glyphPlacements(BoxNode root) {
   final out = <(int, String, double, double)>[];
@@ -178,7 +178,7 @@ List<(int, String, double, double)> _glyphPlacements(BoxNode root) {
     switch (node) {
       case GlyphNode(:final codepoint, :final font):
         out.add((codepoint, font.fontName, x, y));
-      case HBox(:final children):
+      case HBoxNode(:final children):
         var cursor = x;
         for (final child in children) {
           walk(child, cursor, y);
@@ -190,7 +190,7 @@ List<(int, String, double, double)> _glyphPlacements(BoxNode root) {
           walk(child, cursor, y);
           cursor += child.width;
         }
-      case VList(:final positions):
+      case VListNode(:final positions):
         for (final p in positions) {
           walk(p.box, x, y + p.shift);
         }
@@ -274,11 +274,11 @@ void main() {
           for (final child in node.children) {
             collect(child);
           }
-        } else if (node is HBox) {
+        } else if (node is HBoxNode) {
           for (final child in node.children) {
             collect(child);
           }
-        } else if (node is VList) {
+        } else if (node is VListNode) {
           for (final p in node.positions) {
             collect(p.box);
           }

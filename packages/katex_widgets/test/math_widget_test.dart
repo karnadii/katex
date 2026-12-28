@@ -85,7 +85,7 @@ void main() {
       const MaterialApp(home: Math(r'\frac{a}{', throwOnError: true)),
     );
 
-    expect(tester.takeException(), isA<ParseError>());
+    expect(tester.takeException(), isA<KatexParseException>());
   });
 }
 

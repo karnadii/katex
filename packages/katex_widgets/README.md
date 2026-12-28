@@ -43,7 +43,8 @@ AnimatedMath(r'\int_0^1 x^2 \, dx')
 AnimatedMath(r'a + b = c', stepDuration: Duration(milliseconds: 300))
 ```
 
-The three take the same parameters. See [`example/`](example/) for an app.
+The three take the same parameters, except that a formula in a paragraph has no `softWrap` and no
+`textScaler`: the paragraph decides those. See [`example/`](example/) for an app.
 
 ### Long formulas
 
@@ -82,7 +83,7 @@ red, or as you like:
 Math(tex, onError: (context, details) => Text('Not valid: ${details.error}'))
 ```
 
-`throwOnError: true` throws a `ParseError` instead.
+`throwOnError: true` throws a `KatexParseException` instead.
 
 ### Text in other scripts
 
@@ -104,7 +105,7 @@ size, is not parsed again. Pass a `cache` of your own to size it, or to drop it 
 
 ```dart
 final box = MathBoxCache.shared.resolve(r'x^2');
-final painter = KatexBoxPainter(box, fontSize: 20, inkPadEm: kInkOverflowPadEm);
+final painter = KatexBoxPainter(box, fontSize: 20, inkPadEm: KatexBoxPainter.inkOverflowPadEm);
 painter.paint(canvas, painter.size);
 ```
 

@@ -13,7 +13,7 @@ import 'package:katex_layout/src/font/font_metrics_data.g.dart';
 import 'package:katex_layout/src/types.dart';
 import 'package:meta/meta.dart';
 
-export 'package:katex_layout/src/types.dart' show Mode;
+export 'package:katex_layout/src/types.dart' show ParseMode;
 
 /// Per-glyph metrics: a character's bounding box and TeX corrections.
 ///
@@ -302,7 +302,7 @@ bool hasGlyph(int codepoint, String font) =>
 CharacterMetrics? getCharacterMetrics(
   String character,
   String font,
-  Mode mode,
+  ParseMode mode,
 ) {
   final familyMap = fontMetricsData[font];
   if (familyMap == null) {
@@ -318,7 +318,7 @@ CharacterMetrics? getCharacterMetrics(
     metrics = familyMap[ch];
   }
 
-  if (metrics == null && mode == Mode.text) {
+  if (metrics == null && mode == ParseMode.text) {
     // We don't typically have metrics for Asian scripts but support them in
     // text mode; fall back to 'M' (charcode 77) for supported codepoints,
     // which is close enough since we (currently) only care about height.
@@ -345,5 +345,5 @@ CharacterMetrics? getCharacterMetrics(
 CharacterMetrics? getCharacterMetricsByCode(
   int codepoint,
   String font,
-  Mode mode,
+  ParseMode mode,
 ) => getCharacterMetrics(String.fromCharCode(codepoint), font, mode);

@@ -39,7 +39,7 @@ const List<(String, String, bool)> gallery = [
 List<BoxNode> _flatten(BoxNode node) {
   final out = <BoxNode>[node];
   switch (node) {
-    case HBox(:final children):
+    case HBoxNode(:final children):
       for (final c in children) {
         out.addAll(_flatten(c));
       }
@@ -47,7 +47,7 @@ List<BoxNode> _flatten(BoxNode node) {
       for (final c in children) {
         out.addAll(_flatten(c));
       }
-    case VList(:final positions):
+    case VListNode(:final positions):
       for (final p in positions) {
         out.addAll(_flatten(p.box));
       }
@@ -114,9 +114,9 @@ void main() {
         options: const KatexOptions(displayMode: true),
       );
       final nodes = _flatten(root);
-      final vlists = nodes.whereType<VList>().toList();
+      final vlists = nodes.whereType<VListNode>().toList();
       expect(vlists, isNotEmpty, reason: 'fraction should produce a VList');
-      // At least one VList must contain a RuleNode (the fraction bar) among
+      // At least one VListNode must contain a RuleNode (the fraction bar) among
       // its positioned children.
       final hasBar = vlists.any(
         (v) => v.positions.any((p) => p.box is RuleNode),
@@ -172,11 +172,10 @@ void main() {
 
     // The visible rules are the only RuleNodes with BOTH a positive width and a
     // positive height — the per-row layout struts are zero-width.
-    List<RuleNode> visibleRules(BoxNode root) =>
-        _flatten(root)
-            .whereType<RuleNode>()
-            .where((r) => r.width > 0 && (r.height + r.depth) > 0)
-            .toList();
+    List<RuleNode> visibleRules(BoxNode root) => _flatten(root)
+        .whereType<RuleNode>()
+        .where((r) => r.width > 0 && (r.height + r.depth) > 0)
+        .toList();
 
     // From LaTeX \showthe\arrayrulewidth — KaTeX's `fontMetrics.arrayRuleWidth`
     // is 0.04 em across all styles, and minRuleThickness defaults to 0.
@@ -235,7 +234,7 @@ void main() {
       );
       // The hline rules live in the outer vlist that wraps the table body;
       // their baseline shifts must be distinct (top / middle / bottom).
-      final vlists = _flatten(root).whereType<VList>();
+      final vlists = _flatten(root).whereType<VListNode>();
       final shifts = <double>[];
       for (final v in vlists) {
         for (final p in v.positions) {
@@ -377,10 +376,10 @@ void main() {
     group('sources', () {
       BoxNode tagged(List<String> letters) => renderNodesToBox([
         for (final (i, letter) in letters.indexed)
-          HtmlNode(
-            mode: Mode.text,
+          HtmlParseNode(
+            mode: ParseMode.text,
             attributes: {'id': 'n$i'},
-            body: [TextOrdNode(mode: Mode.text, text: letter)],
+            body: [TextOrdParseNode(mode: ParseMode.text, text: letter)],
           ),
       ]);
 
@@ -520,14 +519,14 @@ void main() {
       for (final span in _flatten(root).whereType<SpanNode>()) {
         final cls = span.classes.where((c) => c.startsWith('col-align-'));
         if (cls.isEmpty) continue;
-        final vlist = span.children.whereType<VList>().firstOrNull;
+        final vlist = span.children.whereType<VListNode>().firstOrNull;
         if (vlist == null) continue;
         final cells = <(double, double)>[];
         for (final p in vlist.positions) {
           // A non-zero alignment offset is modelled as a leading KernNode.
           final box = p.box;
           var lead = 0.0;
-          if (box is HBox && box.children.firstOrNull is KernNode) {
+          if (box is HBoxNode && box.children.firstOrNull is KernNode) {
             lead = (box.children.first as KernNode).width;
           }
           cells.add((lead, box.width - lead));
@@ -631,18 +630,18 @@ void main() {
   //
   // KaTeX `functions/sqrt.ts` positions the optional index ("\rootBox") with:
   //   * a vertical raise  `toShift = 0.6 * (body.height - body.depth)` applied
-  //     as the index VList's downward shift `-toShift` (so the VList depth is
+  //     as the index VListNode's downward shift `-toShift` (so the VListNode depth is
   //     exactly `-toShift`);
   //   * fixed horizontal kerns from the `.sqrt > .root` CSS margins, themselves
   //     transcribed from the TeX `\r@@t` definition: `margin-left: 5mu`,
   //     `margin-right: -10mu`, with `1mu = 1/18 em`.
   // These numbers are independent of the index width, so they must be identical
-  // for 1-, 2-, and 3-digit indices; only the index VList's own width grows.
+  // for 1-, 2-, and 3-digit indices; only the index VListNode's own width grows.
   //
   // The values below were captured from ORIGINAL KaTeX's `__renderToDomTree`
-  // (full float precision): for `\sqrt[3]{x}` the `.root` VList is
+  // (full float precision): for `\sqrt[3]{x}` the `.root` VListNode is
   // height=0.6585560000000001, depth=-0.3363360000000001, and the surd `body`
-  // VList is height=0.8002800000000001, depth=0.23972 — giving
+  // VListNode is height=0.8002800000000001, depth=0.23972 — giving
   // toShift = 0.6 * (0.8002800000000001 - 0.23972) = 0.3363360000000001.
   group(r'root index (\sqrt[n]{x}) placement', () {
     const muToEm = 1.0 / 18.0;
@@ -656,12 +655,12 @@ void main() {
     const digitWidth = 0.25;
 
     // Locates the `.root` wrapper span and the surd `.sqrt` span's two VLists:
-    // the index VList (inside `.root`) and the surd body VList (the sibling).
-    (SpanNode rootWrap, VList indexVList) findRoot(BoxNode root) {
-      final wrap = _flatten(root)
-          .whereType<SpanNode>()
-          .firstWhere((s) => s.classes.contains('root'));
-      final vlist = _flatten(wrap).whereType<VList>().first;
+    // the index VListNode (inside `.root`) and the surd body VListNode (the sibling).
+    (SpanNode rootWrap, VListNode indexVList) findRoot(BoxNode root) {
+      final wrap = _flatten(
+        root,
+      ).whereType<SpanNode>().firstWhere((s) => s.classes.contains('root'));
+      final vlist = _flatten(wrap).whereType<VListNode>().first;
       return (wrap, vlist);
     }
 
@@ -683,7 +682,7 @@ void main() {
         final root = renderToBox(tex);
         final (_, indexVList) = findRoot(root);
         // KaTeX shifts the index VList down by -toShift, so its depth is
-        // exactly -toShift (the VList has a single zero-depth child).
+        // exactly -toShift (the VListNode has a single zero-depth child).
         expect(
           indexVList.depth,
           closeTo(-expectedToShift, 1e-12),
@@ -698,9 +697,9 @@ void main() {
         final (wrap, _) = findRoot(root);
         // The .sqrt span holds: [Kern(5mu), root, Kern(-10mu), body]. Find the
         // kerns flanking the `.root` wrapper.
-        final sqrtSpan = _flatten(root)
-            .whereType<SpanNode>()
-            .firstWhere((s) => s.classes.contains('sqrt'));
+        final sqrtSpan = _flatten(
+          root,
+        ).whereType<SpanNode>().firstWhere((s) => s.classes.contains('sqrt'));
         final kids = sqrtSpan.children;
         final wrapIndex = kids.indexOf(wrap);
         expect(wrapIndex, greaterThan(0), reason: 'root has a leading kern');
@@ -761,13 +760,13 @@ void main() {
 
     test(r'\hat{x} centers the accent over the base', () {
       final root = renderToBox(r'\hat{x}');
-      // Find the accent VList and the leading centering kern before the `^`.
-      final vlists = _flatten(root).whereType<VList>();
+      // Find the accent VListNode and the leading centering kern before the `^`.
+      final vlists = _flatten(root).whereType<VListNode>();
       KernNode? leadKern;
       for (final v in vlists) {
         for (final p in v.positions) {
           final box = p.box;
-          if (box is HBox &&
+          if (box is HBoxNode &&
               box.children.length == 2 &&
               box.children.first is KernNode &&
               box.children.last is GlyphNode &&
@@ -892,12 +891,12 @@ void main() {
     ]) {
       test('$tex places the stretchy accent above the base (no overlap)', () {
         final root = renderToBox(tex);
-        // Find the accent VList: the one whose positions include the stretchy
+        // Find the accent VListNode: the one whose positions include the stretchy
         // SvgPathNode (directly, since the stretchy vlist has no inner kern).
-        VList? accentVList;
+        VListNode? accentVList;
         VListPosition? bodyPos;
         VListPosition? accentPos;
-        for (final v in _flatten(root).whereType<VList>()) {
+        for (final v in _flatten(root).whereType<VListNode>()) {
           for (final p in v.positions) {
             if (p.box is SvgPathNode) {
               accentVList = v;
@@ -959,11 +958,9 @@ void main() {
     // accent-wrapped base in for rendering — `supSubGroup.children[0] =
     // accentWrap`. Expected dimensions are KaTeX 0.17.0's own.
     group('accent with sub/superscript', () {
-      int glyphCount(BoxNode root, int codepoint) =>
-          _flatten(root)
-              .whereType<GlyphNode>()
-              .where((g) => g.codepoint == codepoint)
-              .length;
+      int glyphCount(BoxNode root, int codepoint) => _flatten(
+        root,
+      ).whereType<GlyphNode>().where((g) => g.codepoint == codepoint).length;
 
       const u = 0x75;
 
@@ -1053,9 +1050,9 @@ void main() {
         double bottom(VListPosition p) => p.shift + p.box.depth;
         double top(VListPosition p) => p.shift - p.box.height;
 
-        final ced = _flatten(renderToBox(r'\text{\c c}'))
-            .whereType<VList>()
-            .firstWhere((v) => v.positions.length >= 2);
+        final ced = _flatten(
+          renderToBox(r'\text{\c c}'),
+        ).whereType<VListNode>().firstWhere((v) => v.positions.length >= 2);
         expect(
           bottom(ced.positions.last),
           greaterThan(bottom(ced.positions.first)),
@@ -1063,9 +1060,9 @@ void main() {
         );
 
         // Control: the circumflex extends above the base instead.
-        final hat = _flatten(renderToBox(r'\text{\^a}'))
-            .whereType<VList>()
-            .firstWhere((v) => v.positions.length >= 2);
+        final hat = _flatten(
+          renderToBox(r'\text{\^a}'),
+        ).whereType<VListNode>().firstWhere((v) => v.positions.length >= 2);
         expect(
           top(hat.positions.last),
           lessThan(top(hat.positions.first)),
@@ -1135,10 +1132,9 @@ void main() {
     const disp = KatexOptions(displayMode: true);
     test('untrusted html commands render red names, not content', () {
       final root = renderToBox(r'\htmlClass{foo}{x}', options: disp);
-      final reds = _flatten(root)
-          .whereType<SpanNode>()
-          .where((n) => n.color == '#cc0000')
-          .toList();
+      final reds = _flatten(
+        root,
+      ).whereType<SpanNode>().where((n) => n.color == '#cc0000').toList();
       expect(reds, isNotEmpty);
     });
 
@@ -1147,10 +1143,9 @@ void main() {
         r'\htmlClass{foo}{x}',
         options: const KatexOptions(displayMode: true, trust: KatexTrust.all),
       );
-      final reds = _flatten(root)
-          .whereType<SpanNode>()
-          .where((n) => n.color == '#cc0000')
-          .toList();
+      final reds = _flatten(
+        root,
+      ).whereType<SpanNode>().where((n) => n.color == '#cc0000').toList();
       expect(reds, isEmpty);
     });
   });
@@ -1200,14 +1195,13 @@ void main() {
           options: const KatexOptions(displayMode: true),
         );
         final msupsub = findMsupsub(root)!;
-        // Inside the msupsub vlist, the subscript row is an HBox whose first
+        // Inside the msupsub vlist, the subscript row is an HBoxNode whose first
         // child is a negative KernNode (= -italic of the integral sign). The
         // superscript row has no such leading negative kern. This is what tucks
         // the lower bound under the slanted sign.
-        final negKerns = _flatten(msupsub)
-            .whereType<KernNode>()
-            .where((k) => k.width < -1e-6)
-            .toList();
+        final negKerns = _flatten(
+          msupsub,
+        ).whereType<KernNode>().where((k) => k.width < -1e-6).toList();
         expect(
           negKerns,
           isNotEmpty,
@@ -1260,7 +1254,7 @@ void main() {
         r'\sum_{i=0}^n',
         options: const KatexOptions(displayMode: true),
       );
-      // Limits layout stacks via the op-limits VList; it must NOT route
+      // Limits layout stacks via the op-limits VListNode; it must NOT route
       // through the side .msupsub column.
       expect(
         findMsupsub(root),
@@ -1319,15 +1313,13 @@ void main() {
   // those margins as kerns; these tests pin the exact em values.
   group('supsub italic correction + scriptspace (RC-1)', () {
     // Finds the msupsub span anywhere in the built tree.
-    SpanNode msupsubOf(BoxNode root) =>
-        _flatten(root)
-            .whereType<SpanNode>()
-            .firstWhere((s) => s.classes.contains('msupsub'));
+    SpanNode msupsubOf(BoxNode root) => _flatten(
+      root,
+    ).whereType<SpanNode>().firstWhere((s) => s.classes.contains('msupsub'));
 
-    // The HBox holding the base + (optional italic kern) + msupsub span.
-    HBox supsubHBoxOf(BoxNode root) => _flatten(root)
-        .whereType<HBox>()
-        .firstWhere(
+    // The HBoxNode holding the base + (optional italic kern) + msupsub span.
+    HBoxNode supsubHBoxOf(BoxNode root) =>
+        _flatten(root).whereType<HBoxNode>().firstWhere(
           (h) => h.children.any(
             (c) => c is SpanNode && c.classes.contains('msupsub'),
           ),
@@ -1348,7 +1340,7 @@ void main() {
 
     test('zero-italic base (x) gets no italic kern before the scripts', () {
       // Math-Italic x has italic 0, so no kern is inserted between base and
-      // msupsub: the HBox is [base-span, msupsub-span].
+      // msupsub: the HBoxNode is [base-span, msupsub-span].
       final hbox = supsubHBoxOf(renderToBox('x^2'));
       expect(
         hbox.children.whereType<KernNode>(),
@@ -1380,10 +1372,9 @@ void main() {
       expect(baseKern.width, closeTo(0.22222, 1e-4));
 
       final msupsub = msupsubOf(root);
-      final negKerns = _flatten(msupsub)
-          .whereType<KernNode>()
-          .where((k) => k.width < 0)
-          .toList();
+      final negKerns = _flatten(
+        msupsub,
+      ).whereType<KernNode>().where((k) => k.width < 0).toList();
       expect(negKerns, hasLength(1), reason: 'subscript has one negative kern');
       expect(
         negKerns.single.width,
@@ -1476,7 +1467,7 @@ void main() {
           return;
         }
         switch (node) {
-          case HBox(:final children):
+          case HBoxNode(:final children):
             for (final child in children) {
               walk(child, nowInTag);
             }
@@ -1484,7 +1475,7 @@ void main() {
             for (final child in children) {
               walk(child, nowInTag);
             }
-          case VList(:final positions):
+          case VListNode(:final positions):
             for (final position in positions) {
               walk(position.box, nowInTag);
             }
@@ -1538,9 +1529,9 @@ void main() {
       );
       expect(tagInk(root), isEmpty);
       expect(
-        _flatten(root)
-            .whereType<SpanNode>()
-            .where((n) => n.classes.contains('tag')),
+        _flatten(
+          root,
+        ).whereType<SpanNode>().where((n) => n.classes.contains('tag')),
         isEmpty,
       );
     });
@@ -1570,10 +1561,10 @@ void main() {
         options: KatexOptions(displayMode: true, leqno: leqno),
       );
 
-      /// Index of the first HBox child carrying [cls], or -1.
+      /// Index of the first HBoxNode child carrying [cls], or -1.
       int childIndex(BoxNode root, String cls) {
         for (final node in _flatten(root)) {
-          if (node is HBox) {
+          if (node is HBoxNode) {
             for (var i = 0; i < node.children.length; i++) {
               final child = node.children[i];
               if (child is SpanNode && child.classes.contains(cls)) return i;
@@ -1610,7 +1601,7 @@ void main() {
       expect(
         () => renderToBox(r'\tag{hi} x+y'),
         throwsA(
-          isA<ParseError>().having(
+          isA<KatexParseException>().having(
             (e) => e.message,
             'message',
             contains('display equations'),

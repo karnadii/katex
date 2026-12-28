@@ -14,10 +14,10 @@ import 'package:katex_layout/src/build/style.dart';
 /// Registers the genfrac builder into [registry].
 void registerGenfracBuilder(Map<String, GroupBuilder> registry) {
   registry['genfrac'] = (node, options) =>
-      _buildGenfrac(node as GenfracNode, options);
+      _buildGenfrac(node as GenfracParseNode, options);
 }
 
-BoxNode _buildGenfrac(GenfracNode group, Options options) {
+BoxNode _buildGenfrac(GenfracParseNode group, Options options) {
   final style = options.style;
   final nstyle = style.fracNum();
   final dstyle = style.fracDen();
@@ -30,12 +30,12 @@ BoxNode _buildGenfrac(GenfracNode group, Options options) {
     // fractions all line up at a fixed height/depth (TeXbook page 353).
     // KaTeX mutates `numerm.height`/`numerm.depth`; our box tree is immutable,
     // so we splice in a zero-width invisible strut (RuleNode width 0) sized to
-    // the strut minimums and let the wrapping HBox take the per-axis max. This
+    // the strut minimums and let the wrapping HBoxNode take the per-axis max. This
     // matches KaTeX's `numerm.height = max(numerm.height, hStrut)` exactly.
     final hStrut = 8.5 / options.fontMetrics().ptPerEm;
     final dStrut = 3.5 / options.fontMetrics().ptPerEm;
     if (numerm.height < hStrut || numerm.depth < dStrut) {
-      numerm = HBox([
+      numerm = HBoxNode([
         RuleNode(width: 0, height: hStrut, depth: dStrut),
         numerm,
       ]);

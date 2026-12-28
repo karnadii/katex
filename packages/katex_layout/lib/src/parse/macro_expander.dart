@@ -81,10 +81,10 @@ class MacroExpander implements MacroContext {
   /// The pushback token stack. Contains tokens in REVERSE order (top = last).
   late List<Token> stack;
 
-  Mode _mode;
+  ParseMode _mode;
 
   @override
-  Mode get mode => _mode;
+  ParseMode get mode => _mode;
 
   /// Optional hook used by [isDefined]/[isExpandable] to consult the function
   /// table once the Parser/functions layer (T-008) is wired in.
@@ -109,12 +109,12 @@ class MacroExpander implements MacroContext {
   /// Faithful port of KaTeX's `switchMode`; the [mode] setter is the idiomatic
   /// Dart equivalent and is used where the Parser restores saved state.
   // ignore: use_setters_to_change_properties
-  void switchMode(Mode newMode) {
+  void switchMode(ParseMode newMode) {
     _mode = newMode;
   }
 
   /// Set the current mode directly (used by the Parser when restoring state).
-  set mode(Mode newMode) {
+  set mode(ParseMode newMode) {
     _mode = newMode;
   }
 
@@ -227,10 +227,10 @@ class MacroExpander implements MacroContext {
       } else if (tok.text == '}') {
         --depth;
         if (depth == -1) {
-          throw ParseError('Extra }', loc: tok.loc);
+          throw KatexParseException('Extra }', loc: tok.loc);
         }
       } else if (tok.text == 'EOF') {
-        throw ParseError(
+        throw KatexParseException(
           'Unexpected end of input in a macro argument, expected '
           "'${isDelimited ? delims[match] : '}'}'",
           loc: tok.loc,
@@ -276,7 +276,7 @@ class MacroExpander implements MacroContext {
   List<List<Token>> consumeArgs(int numArgs, [List<List<String>>? delimiters]) {
     if (delimiters != null) {
       if (delimiters.length != numArgs + 1) {
-        throw ParseError(
+        throw KatexParseException(
           "The length of delimiters doesn't match the number of args!",
         );
       }
@@ -284,7 +284,7 @@ class MacroExpander implements MacroContext {
       for (var i = 0; i < delims.length; i++) {
         final tok = popToken();
         if (delims[i] != tok.text) {
-          throw ParseError(
+          throw KatexParseException(
             "Use of the macro doesn't match its definition",
             loc: tok.loc,
           );
@@ -303,7 +303,7 @@ class MacroExpander implements MacroContext {
   void countExpansion(int amount) {
     expansionCount += amount;
     if (expansionCount > settings.maxExpand) {
-      throw ParseError(
+      throw KatexParseException(
         'Too many expansions: infinite loop or need to increase maxExpand '
         'setting',
       );
@@ -329,7 +329,7 @@ class MacroExpander implements MacroContext {
           name.isNotEmpty &&
           name[0] == r'\' &&
           !isDefined(name)) {
-        throw ParseError('Undefined control sequence: $name');
+        throw KatexParseException('Undefined control sequence: $name');
       }
       pushToken(topToken);
       return false;
@@ -344,7 +344,7 @@ class MacroExpander implements MacroContext {
         var tok = tokens[i];
         if (tok.text == '#') {
           if (i == 0) {
-            throw ParseError(
+            throw KatexParseException(
               'Incomplete placeholder at end of macro body',
               loc: tok.loc,
             );
@@ -358,7 +358,10 @@ class MacroExpander implements MacroContext {
             final arg = args[int.parse(tok.text) - 1];
             tokens.replaceRange(i, i + 2, arg);
           } else {
-            throw ParseError('Not a valid argument number', loc: tok.loc);
+            throw KatexParseException(
+              'Not a valid argument number',
+              loc: tok.loc,
+            );
           }
         }
       }
@@ -479,15 +482,15 @@ class MacroExpander implements MacroContext {
     }
     // A function may itself return a string (handled above) or a
     // MacroExpansion; any other type is a programming error.
-    throw ParseError('Invalid macro definition for $name');
+    throw KatexParseException('Invalid macro definition for $name');
   }
 
   @override
   bool isDefined(String name) {
     return macros.has(name) ||
         (functionExists?.call(name) ?? false) ||
-        Symbols.lookup(Mode.math, name) != null ||
-        Symbols.lookup(Mode.text, name) != null ||
+        Symbols.lookup(ParseMode.math, name) != null ||
+        Symbols.lookup(ParseMode.text, name) != null ||
         implicitCommands.contains(name);
   }
 

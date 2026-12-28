@@ -45,7 +45,7 @@ double calculateSize(Measurement sizeValue, Options options) {
     } else if (unit == 'em') {
       baseScale = unitOptions.fontMetrics().quad;
     } else {
-      throw ParseError("Invalid unit: '$unit'");
+      throw KatexParseException("Invalid unit: '$unit'");
     }
     scale = unitOptions != options
         ? baseScale * unitOptions.sizeMultiplier / options.sizeMultiplier

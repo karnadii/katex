@@ -247,7 +247,7 @@ class _OversampledMathState extends State<_OversampledMath> {
     final display = KatexBoxPainter(
       box,
       fontSize: widget.fontSize,
-      inkPadEm: kInkOverflowPadEm,
+      inkPadEm: KatexBoxPainter.inkOverflowPadEm,
     ).size;
     if (display.width <= 0 || display.height <= 0) {
       _error = null;
@@ -266,7 +266,7 @@ class _OversampledMathState extends State<_OversampledMath> {
       box,
       fontSize: widget.fontSize * scale,
       color: const Color(0xFF000000),
-      inkPadEm: kInkOverflowPadEm,
+      inkPadEm: KatexBoxPainter.inkOverflowPadEm,
     );
     painter.paint(canvas, painter.size);
     final picture = recorder.endRecording();

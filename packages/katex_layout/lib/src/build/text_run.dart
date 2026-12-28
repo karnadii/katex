@@ -133,12 +133,13 @@ double _advance(int rune, _Script script) {
   // In math mode this answers for KaTeX's own glyphs and for Cyrillic, by a
   // Latin lookalike, but not with the `M` it uses for whole scripts.
   final letter = String.fromCharCode(rune);
-  return getCharacterMetrics(letter, _main, Mode.math)?.width ?? script.advance;
+  return getCharacterMetrics(letter, _main, ParseMode.math)?.width ??
+      script.advance;
 }
 
 (double, double) _extent(int rune, _Script script, {required bool isMark}) {
   if (hasGlyph(rune, _main)) {
-    final own = getCharacterMetricsByCode(rune, _main, Mode.math)!;
+    final own = getCharacterMetricsByCode(rune, _main, ParseMode.math)!;
     return (own.height, own.depth);
   }
   if (isMark) return script.marked;

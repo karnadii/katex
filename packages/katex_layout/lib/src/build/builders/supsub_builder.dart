@@ -19,14 +19,14 @@ import 'package:katex_layout/src/build/style.dart';
 /// Registers the supsub builder into [registry].
 void registerSupSubBuilder(Map<String, GroupBuilder> registry) {
   registry['supsub'] = (node, options) =>
-      buildSupSub(node as SupSubNode, options);
+      buildSupSub(node as SupSubParseNode, options);
 }
 
 // Mirrors KaTeX's utils.isCharacterBox for the MVP node set.
 bool isCharacterBox(ParseNode? node) {
-  // An id-only HtmlNode is a transparent wrapper (ADR-002 §1): look through it
+  // An id-only HtmlParseNode is a transparent wrapper (ADR-002 §1): look through it
   // so wrapping a script base does not defeat italic correction.
-  if (node is HtmlNode &&
+  if (node is HtmlParseNode &&
       node.attributes.length == 1 &&
       node.attributes.containsKey('id')) {
     node = node.body.isEmpty ? null : node.body.first;
@@ -34,16 +34,16 @@ bool isCharacterBox(ParseNode? node) {
   if (node == null) {
     return false;
   }
-  final base = node is OrdGroupNode && node.body.isNotEmpty
+  final base = node is OrdGroupParseNode && node.body.isNotEmpty
       ? node.body.first
       : node;
-  return base is MathOrdNode ||
-      base is TextOrdNode ||
-      base is AtomNode ||
-      base is SpacingNode;
+  return base is MathOrdParseNode ||
+      base is TextOrdParseNode ||
+      base is AtomParseNode ||
+      base is SpacingParseNode;
 }
 
-/// Builds a [SupSubNode]. Public so op/accent delegation can be checked.
+/// Builds a [SupSubParseNode]. Public so op/accent delegation can be checked.
 ///
 /// [baseBox], when given, is drawn in place of the built base while every
 /// measurement still comes from the base itself. The accent builder uses this:
@@ -51,15 +51,19 @@ bool isCharacterBox(ParseNode? node) {
 /// does not shift with the accent's height, then swaps the accent-wrapped base
 /// in for rendering (`supSubGroup.children[0] = accentWrap`). Keeping the
 /// metrics on the bare symbol is what preserves its italic correction and skew.
-BoxNode buildSupSub(SupSubNode group, Options options, {BoxNode? baseBox}) {
+BoxNode buildSupSub(
+  SupSubParseNode group,
+  Options options, {
+  BoxNode? baseBox,
+}) {
   // Delegate to the inner group when it should handle its own scripts.
   final base = group.base;
-  if (base is OpNode) {
+  if (base is OpParseNode) {
     // Limits ops (\sum, \prod, …) stack scripts above/below in displaystyle.
     // Symbol ops also delegate when they DON'T take limits (\int, \oint, …):
     // op_builders renders their scripts to the side with the glyph's italic
     // correction folded into the subscript, which the generic supsub path
-    // can't do since our op base is a span (not a bare SymbolNode). Non-symbol
+    // can't do since our op base is a span (not a bare SymbolParseNode). Non-symbol
     // nolimits ops (\sin, \log, …) stay on the generic path — they have no
     // italic correction, so the two paths are equivalent for them.
     final delegate =
@@ -70,18 +74,18 @@ BoxNode buildSupSub(SupSubNode group, Options options, {BoxNode? baseBox}) {
     if (delegate) {
       return buildOpSupSub(group, options);
     }
-  } else if (base is OperatorNameNode) {
+  } else if (base is OperatorNameParseNode) {
     final delegate =
         base.alwaysHandleSupSub &&
         (options.style.size == Style.DISPLAY.size || base.limits);
     if (delegate) {
       return buildOperatorNameSupSub(group, options);
     }
-  } else if (base is AccentNode) {
+  } else if (base is AccentParseNode) {
     if (isCharacterBox(base.base)) {
       return buildAccentSupSub(group, options);
     }
-  } else if (base is HorizBraceNode) {
+  } else if (base is HorizBraceParseNode) {
     // \overbrace{…}^{note} / \underbrace{…}_{note}: the brace handles its own
     // script, stacking the note centered above/below (KaTeX treats it as an op
     // with \limits). The generic path would float the note to the upper-right.

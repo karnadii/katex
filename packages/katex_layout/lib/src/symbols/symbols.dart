@@ -2,7 +2,7 @@ import 'package:katex_layout/src/symbols/symbols.g.dart';
 import 'package:katex_layout/src/types.dart';
 import 'package:meta/meta.dart';
 
-export 'package:katex_layout/src/types.dart' show Mode;
+export 'package:katex_layout/src/types.dart' show ParseMode;
 
 /// The symbol font a glyph is drawn from, mirroring KaTeX's `SymbolFont`.
 enum Font {
@@ -18,7 +18,7 @@ enum Font {
 /// KaTeX uses string constants where some carry a `-token` suffix
 /// (`accent-token`, `op-token`); those are spelled [accent] and [op] here.
 /// See https://github.com/KaTeX/KaTeX/wiki/Examining-TeX#group-types.
-enum Group {
+enum SymbolGroup {
   /// Binary operator, e.g. `+`, `\times`.
   bin,
 
@@ -63,7 +63,7 @@ class SymbolData {
   final Font font;
 
   /// The atom group this symbol parses to.
-  final Group group;
+  final SymbolGroup group;
 
   /// The character this symbol is replaced with when rendered, or `null`
   /// when there is no replacement (e.g. `\nobreak`, `\allowbreak`).
@@ -90,7 +90,7 @@ class SymbolData {
 /// (`mord`, `mop`, `mbin`, `mrel`, `mopen`, `mclose`, `mpunct`, `minner`).
 ///
 /// These are the keys of the spacing tables in `spacing_data.g.dart`. They are
-/// distinct from [Group]: a parsed atom's [Group] is mapped to a [MathClass]
+/// distinct from [SymbolGroup]: a parsed atom's [SymbolGroup] is mapped to a [MathClass]
 /// by the builder before spacing lookup.
 enum MathClass {
   /// Ordinary atom.
@@ -147,12 +147,12 @@ class Mu {
 ///
 /// Mirrors KaTeX's `symbols[mode][name]` map. Use [lookup] to resolve a
 /// symbol name (either a control sequence like `\\alpha` or a literal
-/// character like `+`) for a given [Mode].
+/// character like `+`) for a given [ParseMode].
 abstract final class Symbols {
-  /// The full generated table, keyed by [Mode] then by symbol name.
-  static const Map<Mode, Map<String, SymbolData>> table = symbolsTable;
+  /// The full generated table, keyed by [ParseMode] then by symbol name.
+  static const Map<ParseMode, Map<String, SymbolData>> table = symbolsTable;
 
   /// Returns the [SymbolData] for [name] in [mode], or `null` if [name] is
   /// not a known symbol in that mode.
-  static SymbolData? lookup(Mode mode, String name) => table[mode]?[name];
+  static SymbolData? lookup(ParseMode mode, String name) => table[mode]?[name];
 }

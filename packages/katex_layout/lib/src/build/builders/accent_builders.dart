@@ -18,7 +18,7 @@
 ///
 /// Horizontal centering: KaTeX centers the accent over the base via the CSS
 /// `.accent > .vlist-t { text-align: center; }` rule combined with a zero-width
-/// `accent-body` shifted by `left = skew - width/2`. The box tree's [VList] is
+/// `accent-body` shifted by `left = skew - width/2`. The box tree's [VListNode] is
 /// LEFT-aligned (no text-align), so we bake the centering into the accent's
 /// leading kern: `left = (base.width - accentWidth) / 2 + skew`. This is the
 /// fix for the previous "mark drifts to the upper-left" bug.
@@ -34,14 +34,14 @@ import 'package:katex_layout/src/build/builders/supsub_builder.dart'
     show buildSupSub, isCharacterBox;
 import 'package:katex_layout/src/build/options.dart';
 import 'package:katex_layout/src/svg/svg_geometry.g.dart' as geom;
-import 'package:katex_layout/src/types.dart' show Mode;
+import 'package:katex_layout/src/types.dart' show ParseMode;
 
 /// Registers the accent / accentUnder builders into [registry].
 void registerAccentBuilders(Map<String, GroupBuilder> registry) {
   registry['accent'] = (node, options) =>
-      _buildAccent(node as AccentNode, options);
+      _buildAccent(node as AccentParseNode, options);
   registry['accentUnder'] = (node, options) =>
-      _buildAccentUnder(node as AccentUnderNode, options);
+      _buildAccentUnder(node as AccentUnderParseNode, options);
 }
 
 GlyphNode? _baseSymbol(BoxNode node) {
@@ -51,7 +51,7 @@ GlyphNode? _baseSymbol(BoxNode node) {
   if (node is SpanNode && node.children.length == 1) {
     return _baseSymbol(node.children.first);
   }
-  if (node is HBox && node.children.length == 1) {
+  if (node is HBoxNode && node.children.length == 1) {
     return _baseSymbol(node.children.first);
   }
   return null;
@@ -204,7 +204,7 @@ const Set<String> _wideAccentLabels = {
 
 /// Number of "characters" in the base, used to pick the wide-accent image.
 int _baseNumChars(ParseNode base) {
-  if (base is OrdGroupNode) {
+  if (base is OrdGroupParseNode) {
     return base.body.length;
   }
   return 1;
@@ -214,7 +214,7 @@ int _baseNumChars(ParseNode base) {
 /// [BoxNode] whose logical width is [baseWidth] and whose height matches
 /// KaTeX's chosen image height. Single-path arrows return one [SvgPathNode];
 /// paired arrows (`\overleftrightarrow`, `\overgroup`, `\overlinesegment`)
-/// return an [HBox] of two half-width sliced nodes so BOTH heads/corners show.
+/// return an [HBoxNode] of two half-width sliced nodes so BOTH heads/corners show.
 BoxNode _stretchySvg(String fullLabel, ParseNode base, double baseWidth) {
   final label = fullLabel.substring(1); // strip leading backslash
 
@@ -324,12 +324,12 @@ BoxNode _stretchySvg(String fullLabel, ParseNode base, double baseWidth) {
     height: height,
     preserveAspectRatio: _sliceForAlign(data.aligns[1]),
   );
-  // HBox width = sum of the two halves (= baseWidth), height = max child
+  // HBoxNode width = sum of the two halves (= baseWidth), height = max child
   // height (= the shared arrow height), depth = 0.
-  return HBox([left, right]);
+  return HBoxNode([left, right]);
 }
 
-BoxNode _buildAccent(AccentNode group, Options options) {
+BoxNode _buildAccent(AccentParseNode group, Options options) {
   final base = group.base;
   final body = buildGroup(base, options.havingCrampedStyle());
 
@@ -391,7 +391,7 @@ BoxNode _buildAccent(AccentNode group, Options options) {
 
     // Center the accent over the base, then shift by the base's italic skew.
     // KaTeX achieves the centering via CSS `text-align: center` on the vlist;
-    // the box tree's VList is left-aligned, so we bake the centering offset
+    // the box tree's VListNode is left-aligned, so we bake the centering offset
     // into the leading kern: (base.width - accentWidth) / 2 + skew.
     final left = (body.width - accentWidth) / 2 + skew;
     final accentBody = makeFragment([
@@ -400,7 +400,7 @@ BoxNode _buildAccent(AccentNode group, Options options) {
       // The accent has no width of its own (KaTeX's CSS sets it to 0), so `í`
       // is as wide as `i` and there is no gap in "tích". The circle is the
       // exception. In math the box still grows with the accent.
-      if (group.mode == Mode.text && group.label != r'\textcircled')
+      if (group.mode == ParseMode.text && group.label != r'\textcircled')
         KernNode(-left - accentWidth),
     ]);
 
@@ -445,8 +445,8 @@ BoxNode _buildAccent(AccentNode group, Options options) {
 /// Builds an `accent` that is the base of a `supsub` (character-box base).
 /// Port of accent.htmlBuilder's supsub path: render the supsub on the inner
 /// base, then replace its base with the accented base.
-BoxNode buildAccentSupSub(SupSubNode grp, Options options) {
-  final accentGroup = grp.base! as AccentNode;
+BoxNode buildAccentSupSub(SupSubParseNode grp, Options options) {
+  final accentGroup = grp.base! as AccentParseNode;
   // Build the accent over the character base.
   final accented = _buildAccent(accentGroup, options);
   // KaTeX attaches the scripts to the accent's INNER base, so their position
@@ -459,7 +459,7 @@ BoxNode buildAccentSupSub(SupSubNode grp, Options options) {
   // over: the scripts would shift with the accent, and the built base would be
   // emitted ALONGSIDE the accented one, drawing the letter twice
   // (`\vec{u}_1` rendered as "u⃗u₁").
-  final innerSupSub = SupSubNode(
+  final innerSupSub = SupSubParseNode(
     mode: grp.mode,
     base: accentGroup.base,
     sup: grp.sup,
@@ -468,7 +468,7 @@ BoxNode buildAccentSupSub(SupSubNode grp, Options options) {
   return buildSupSub(innerSupSub, options, baseBox: accented);
 }
 
-BoxNode _buildAccentUnder(AccentUnderNode group, Options options) {
+BoxNode _buildAccentUnder(AccentUnderParseNode group, Options options) {
   // Port of accentunder.ts htmlBuilder: under-accents use the same stretchy
   // SVG as over-accents (NOT a font glyph), placed BELOW the base via a
   // `top` vlist. \utilde gets a small 0.12em kern between base and tilde.

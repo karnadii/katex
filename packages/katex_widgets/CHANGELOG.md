@@ -26,6 +26,8 @@ Changed since `katex` 1.0.0, breaking:
 - `MathAnimationMode` is a class with constants, so a later release can add to
   it. A `switch` over it needs a `_` case.
 - The library exports less: only what is documented.
+- `ParseError` is `KatexParseException`, and `kInkOverflowPadEm` is
+  `KatexBoxPainter.inkOverflowPadEm`.
 
 Added:
 

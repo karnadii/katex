@@ -93,7 +93,7 @@ void main() {
 
   group('makeSymbol', () {
     test("'A' in Main-Regular has KaTeX metrics at sizeMultiplier 1.0", () {
-      final glyph = makeSymbol('A', 'Main-Regular', Mode.math)!;
+      final glyph = makeSymbol('A', 'Main-Regular', ParseMode.math)!;
       expect(glyph.size, 1.0);
       expect(glyph.height, closeTo(0.68333, 1e-5));
       expect(glyph.width, closeTo(0.75, 1e-5));
@@ -107,7 +107,7 @@ void main() {
       final glyph = makeSymbol(
         'A',
         'Main-Regular',
-        Mode.math,
+        ParseMode.math,
         options: options,
       )!;
       expect(glyph.size, 0.7);
@@ -117,7 +117,7 @@ void main() {
 
     test('mathsym routes a relation through Main-Regular', () {
       // '=' is a Main-font relation.
-      final eq = mathsym('=', Mode.math, Options.initial());
+      final eq = mathsym('=', ParseMode.math, Options.initial());
       expect(eq.font.fontName, 'Main-Regular');
     });
 
@@ -125,7 +125,7 @@ void main() {
       // KaTeX.js emits a zero-size symbol holding the character (visible
       // through system-font fallback); it never drops it. `\origof` has a
       // symbol-table entry but no KaTeX font metrics, so it covers the path.
-      final sym = mathsym(r'\origof', Mode.math, Options.initial());
+      final sym = mathsym(r'\origof', ParseMode.math, Options.initial());
       expect(sym.width, 0);
       expect(sym.height, 0);
       expect(sym.codepoint, 0x22b6);
@@ -136,7 +136,7 @@ void main() {
       // painter a lone surrogate, which Flutter rejects. The golden suite
       // caught two cases crashing exactly this way.
       final built = buildExpression(
-        [TextOrdNode(mode: Mode.text, text: '😊')],
+        [TextOrdParseNode(mode: ParseMode.text, text: '😊')],
         Options.initial(),
         isRealGroup: true,
       );
@@ -148,7 +148,7 @@ void main() {
         missingMetricsGlyph(
           value: '😊',
           fontName: 'Main-Regular',
-          mode: Mode.text,
+          mode: ParseMode.text,
         ).codepoint,
         0x1F60A,
       );
@@ -162,27 +162,27 @@ void main() {
     // real builder and asserts a glyph comes out — possibly zero-size (no
     // font metrics), never nothing.
     const atomGroups = {
-      Group.bin,
-      Group.rel,
-      Group.open,
-      Group.close,
-      Group.punct,
-      Group.inner,
-      Group.mathord,
-      Group.textord,
+      SymbolGroup.bin,
+      SymbolGroup.rel,
+      SymbolGroup.open,
+      SymbolGroup.close,
+      SymbolGroup.punct,
+      SymbolGroup.inner,
+      SymbolGroup.mathord,
+      SymbolGroup.textord,
     };
 
     bool hasGlyph(BoxNode node) {
       if (node is GlyphNode) return true;
       final children = switch (node) {
-        HBox(:final children) => children,
+        HBoxNode(:final children) => children,
         SpanNode(:final children) => children,
         _ => const <BoxNode>[],
       };
       for (final child in children) {
         if (hasGlyph(child)) return true;
       }
-      if (node is VList) {
+      if (node is VListNode) {
         for (final position in node.positions) {
           if (hasGlyph(position.box)) return true;
         }
@@ -194,13 +194,19 @@ void main() {
     }
 
     test('no atom/ord entry builds to an empty span', () {
-      for (final mode in Mode.values) {
+      for (final mode in ParseMode.values) {
         for (final entry in Symbols.table[mode]!.entries) {
           if (!atomGroups.contains(entry.value.group)) continue;
           final ParseNode node = switch (entry.value.group) {
-            Group.mathord => MathOrdNode(mode: mode, text: entry.key),
-            Group.textord => TextOrdNode(mode: mode, text: entry.key),
-            _ => AtomNode(
+            SymbolGroup.mathord => MathOrdParseNode(
+              mode: mode,
+              text: entry.key,
+            ),
+            SymbolGroup.textord => TextOrdParseNode(
+              mode: mode,
+              text: entry.key,
+            ),
+            _ => AtomParseNode(
               mode: mode,
               text: entry.key,
               family: entry.value.group,
@@ -276,7 +282,7 @@ void main() {
 
   group('makeFragment / makeSpan', () {
     test('makeFragment sizes from children', () {
-      final a = makeSymbol('A', 'Main-Regular', Mode.math)!;
+      final a = makeSymbol('A', 'Main-Regular', ParseMode.math)!;
       final frag = makeFragment([a, makeKern(0.2), a]);
       expect(frag.width, closeTo(a.width * 2 + 0.2, 1e-9));
       expect(frag.height, closeTo(a.height, 1e-9));
@@ -284,7 +290,7 @@ void main() {
 
     test('makeSpan carries color and size multiplier', () {
       final options = Options.initial().withColor('#00ff00');
-      final a = makeSymbol('A', 'Main-Regular', Mode.math)!;
+      final a = makeSymbol('A', 'Main-Regular', ParseMode.math)!;
       final span = makeSpan([a], options: options, classes: ['mord']);
       expect(span.color, '#00ff00');
       expect(span.sizeMultiplier, 1.0);

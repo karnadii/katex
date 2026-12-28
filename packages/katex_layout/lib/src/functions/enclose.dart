@@ -13,7 +13,7 @@ library;
 
 import 'package:katex_layout/src/ast/parse_node.dart';
 import 'package:katex_layout/src/functions/function_spec.dart';
-import 'package:katex_layout/src/types.dart' show Mode;
+import 'package:katex_layout/src/types.dart' show ParseMode;
 
 /// Registers the enclose-group function handlers.
 void registerEnclose() {
@@ -26,7 +26,7 @@ void registerEnclose() {
       allowedInText: true,
       argTypes: const <ArgType?>[ArgType.color, ArgType.hbox],
       handler: (context, args, optArgs) {
-        final color = assertNodeType<ColorTokenNode>(
+        final color = assertNodeType<ColorTokenParseNode>(
           args[0],
           'color-token',
         ).color;
@@ -49,11 +49,11 @@ void registerEnclose() {
       allowedInText: true,
       argTypes: const <ArgType?>[ArgType.color, ArgType.color, ArgType.hbox],
       handler: (context, args, optArgs) {
-        final borderColor = assertNodeType<ColorTokenNode>(
+        final borderColor = assertNodeType<ColorTokenParseNode>(
           args[0],
           'color-token',
         ).color;
-        final backgroundColor = assertNodeType<ColorTokenNode>(
+        final backgroundColor = assertNodeType<ColorTokenParseNode>(
           args[1],
           'color-token',
         ).color;
@@ -110,7 +110,7 @@ void registerEnclose() {
       numArgs: 1,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        if (context.parser.mode == Mode.math) {
+        if (context.parser.mode == ParseMode.math) {
           context.parser.settings.reportNonstrict(
             'mathVsSout',
             r"LaTeX's \sout works only in text mode",

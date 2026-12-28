@@ -96,20 +96,20 @@ bool _hasClass(BoxNode node, String cls) =>
     node is SpanNode && node.classes.contains(cls);
 
 // Maps a symbol [Group] / explicit [MathClass] to the mclass class name.
-const Map<Group, String> _groupToMclass = {
-  Group.bin: 'mbin',
-  Group.rel: 'mrel',
-  Group.open: 'mopen',
-  Group.close: 'mclose',
-  Group.punct: 'mpunct',
-  Group.inner: 'minner',
-  Group.op: 'mop',
-  Group.mathord: 'mord',
-  Group.textord: 'mord',
+const Map<SymbolGroup, String> _groupToMclass = {
+  SymbolGroup.bin: 'mbin',
+  SymbolGroup.rel: 'mrel',
+  SymbolGroup.open: 'mopen',
+  SymbolGroup.close: 'mclose',
+  SymbolGroup.punct: 'mpunct',
+  SymbolGroup.inner: 'minner',
+  SymbolGroup.op: 'mop',
+  SymbolGroup.mathord: 'mord',
+  SymbolGroup.textord: 'mord',
 };
 
 /// The mclass class name for an atom [family] (used by symbol builders).
-String mclassForFamily(Group family) => _groupToMclass[family] ?? 'mord';
+String mclassForFamily(SymbolGroup family) => _groupToMclass[family] ?? 'mord';
 
 /// The mclass class name for an explicit [MathClass] (used by mclass/delim).
 String mclassName(MathClass mclass) => 'm${mclass.name.substring(1)}';
@@ -147,7 +147,7 @@ BoxNode buildGroup(ParseNode? group, Options options, [Options? baseOptions]) {
 
   final builder = groupBuilders[group.type];
   if (builder == null) {
-    throw ParseError("Got group of unknown type: '${group.type}'");
+    throw KatexParseException("Got group of unknown type: '${group.type}'");
   }
 
   // NOTE: KaTeX reconciles a parent/child size difference here by wrapping the
@@ -199,9 +199,9 @@ List<BoxNode> buildExpression(
   var glueOptions = options;
   if (expression.length == 1) {
     final node = expression.first;
-    if (node is SizingNode) {
+    if (node is SizingParseNode) {
       glueOptions = options.havingSize(node.size);
-    } else if (node is StylingNode) {
+    } else if (node is StylingParseNode) {
       glueOptions = options.havingStyle(Style.fromStr(node.style));
     }
   }
@@ -262,7 +262,7 @@ List<BoxNode> buildExpression(
 ///
 /// Top-level `\\` / `\cr` / `\newline` line breaks (`cr` parse nodes with
 /// `newLine`) split the expression into lines that are stacked left-aligned in
-/// a [VList]. An expression with NO such break is built exactly as a single
+/// a [VListNode]. An expression with NO such break is built exactly as a single
 /// `katex-html` span (byte-for-byte unchanged), so single-line layout — and the
 /// oracle dimension gate — is unaffected.
 ///
@@ -299,7 +299,7 @@ BoxNode buildHTML(
 // Whether [tree] contains a top-level `cr` node that produces a line break.
 bool _hasTopLevelNewLine(List<ParseNode> tree) {
   for (final node in tree) {
-    if (node is CrNode && node.newLine) {
+    if (node is CrParseNode && node.newLine) {
       return true;
     }
   }
@@ -321,7 +321,7 @@ BoxNode _buildHTMLWithLineBreaks(
   final segments = <List<ParseNode>>[<ParseNode>[]];
   final extraSkips = <double>[]; // skip BELOW segment i (from the break after).
   for (final node in tree) {
-    if (node is CrNode && node.newLine) {
+    if (node is CrParseNode && node.newLine) {
       final size = node.size;
       extraSkips.add(size == null ? 0 : calculateSize(size, options));
       segments.add(<ParseNode>[]);
@@ -357,12 +357,12 @@ BoxNode _buildHTMLWithLineBreaks(
 
   // A width budget that everything fits inside (and no explicit break) leaves a
   // single line — emit it bare, so the result is identical to the fast path
-  // rather than a pointless one-child VList.
+  // rather than a pointless one-child VListNode.
   if (lines.length == 1) {
     return lines.first;
   }
 
-  // Stack the lines in a VList. The first line keeps its own baseline; each
+  // Stack the lines in a VListNode. The first line keeps its own baseline; each
   // subsequent line's baseline is shifted down by (prevDepth + thisHeight) plus
   // the break's optional skip — the box-tree analogue of CSS block flow.
   final children = <VListChild>[VListChild.elem(lines.first)];
@@ -401,8 +401,8 @@ void _traverseNonSpace(
     final node = nodes[i];
 
     // Recurse into partial groups (fragments / colored groups). We model a
-    // partial group as an HBox or as a SpanNode carrying the "enclosing"
-    // marker; for the MVP, an HBox with no atom class behaves as a fragment.
+    // partial group as an HBoxNode or as a SpanNode carrying the "enclosing"
+    // marker; for the MVP, an HBoxNode with no atom class behaves as a fragment.
     final partial = _checkPartialGroup(node);
     if (partial != null) {
       _traverseNonSpace(partial, prev, null, isRoot, callback);
@@ -434,10 +434,10 @@ void _traverseNonSpace(
 }
 
 // A partial group does not affect spacing around it; we recurse into its
-// children. For the MVP these are HBoxes/SpanNodes that are NOT atoms (no
+// children. For the MVP these are HBoxNodes/SpanNodes that are NOT atoms (no
 // recognised mclass) — i.e. fragments produced by \color, sizing, etc.
 List<BoxNode>? _checkPartialGroup(BoxNode node) {
-  if (node is HBox) {
+  if (node is HBoxNode) {
     return node.children;
   }
   return null;
@@ -475,4 +475,4 @@ BoxNode _makeGlue(Mu space, Options options) {
   return makeSpan([KernNode(em)], classes: const ['mspace'], options: options);
 }
 
-/// Maps a parse-node [StyleStr] to a build [Style].
+/// Maps a parse-node [MathStyle] to a build [Style].

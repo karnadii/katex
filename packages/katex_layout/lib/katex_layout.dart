@@ -12,23 +12,25 @@ import 'package:katex_layout/src/ast/parse_node.dart' show ParseNode;
 import 'package:katex_layout/src/box/box_node.dart';
 import 'package:katex_layout/src/build/build_expression.dart';
 import 'package:katex_layout/src/build/katex_options.dart';
+import 'package:katex_layout/src/font/font_types.dart' show KatexFont;
 import 'package:katex_layout/src/parse/parse_error.dart';
 import 'package:katex_layout/src/parse/parse_tree.dart';
+import 'package:katex_layout/src/svg/glyph_paths.g.dart' show katexGlyphPaths;
 import 'package:katex_layout/src/svg/svg_serializer.dart';
 import 'package:katex_layout/src/symbols/symbols.dart'
-    show Group, Mode, Symbols;
+    show SymbolGroup, ParseMode, Symbols;
 
 // The parse tree. Hidden are the nodes that only live while the parser runs.
 export 'package:katex_layout/src/ast/parse_node.dart'
     hide
-        ColorTokenNode,
-        EnvironmentNode,
+        ColorTokenParseNode,
+        EnvironmentParseNode,
         FutureParseNode,
-        InfixNode,
-        InternalNode,
-        LeftRightRightNode,
-        RawNode,
-        SizeNode,
+        InfixParseNode,
+        InternalParseNode,
+        LeftRightRightParseNode,
+        RawParseNode,
+        SizeParseNode,
         assertNodeType;
 export 'package:katex_layout/src/box/box_node.dart' hide FutureBoxNode;
 export 'package:katex_layout/src/build/katex_options.dart' show KatexOptions;
@@ -46,29 +48,31 @@ export 'package:katex_layout/src/build/text_run.dart'
         isComplexScript,
         isRtl;
 export 'package:katex_layout/src/font/font_metrics.dart'
-    show CharacterMetrics, Mode;
+    show CharacterMetrics, ParseMode;
 export 'package:katex_layout/src/font/font_types.dart'
     show KatexFont, KatexFontFamily, KatexFontVariant;
-export 'package:katex_layout/src/parse/parse_error.dart' show ParseError;
+export 'package:katex_layout/src/parse/parse_error.dart'
+    show KatexParseException;
 export 'package:katex_layout/src/parse/source_location.dart'
     show SourceLocation;
-// Glyph outlines by font name and code point, for a backend that fills paths
-// instead of using the fonts.
 export 'package:katex_layout/src/svg/glyph_paths.g.dart'
-    show katexGlyphPaths, katexGlyphUnitsPerEm;
-export 'package:katex_layout/src/symbols/symbols.dart' show Group, MathClass;
+    show katexGlyphUnitsPerEm;
+export 'package:katex_layout/src/symbols/symbols.dart'
+    show SymbolGroup, MathClass;
 
 /// Parses [tex] into a parse tree, without laying it out.
 ///
 /// Pass the tree on to [renderNodesToBox]. In between it can be read or changed,
 /// or built by hand without any LaTeX.
 ///
-/// Throws a [ParseError] if [tex] cannot be parsed, also with
+/// Throws a [KatexParseException] if [tex] cannot be parsed, also with
 /// [KatexOptions.throwOnError] set to `false`: that option only keeps unknown
 /// commands from throwing here.
-List<ParseNode> parseToNodes(String tex, {KatexOptions? options}) {
-  final opts = options ?? const KatexOptions();
-  return parseTree(tex, opts.toSettings());
+List<ParseNode> parseToNodes(
+  String tex, {
+  KatexOptions options = const KatexOptions(),
+}) {
+  return parseTree(tex, options.toSettings());
 }
 
 /// Lays out an already-parsed [nodes] tree.
@@ -77,25 +81,29 @@ List<ParseNode> parseToNodes(String tex, {KatexOptions? options}) {
 /// the formula.
 ///
 /// Set [KatexOptions.maxWidth] (in em) to wrap a long expression onto several
-/// lines; the root is then a [VList] of lines instead of a single row.
-BoxNode renderNodesToBox(List<ParseNode> nodes, {KatexOptions? options}) {
-  final opts = options ?? const KatexOptions();
-  return buildHTML(nodes, opts.toOptions(), maxWidth: opts.maxWidth);
+/// lines; the root is then a [VListNode] of lines instead of a single row.
+BoxNode renderNodesToBox(
+  List<ParseNode> nodes, {
+  KatexOptions options = const KatexOptions(),
+}) {
+  return buildHTML(nodes, options.toOptions(), maxWidth: options.maxWidth);
 }
 
 /// Parses [tex] and lays it out.
 ///
 /// [parseToNodes] followed by [renderNodesToBox], except that with
-/// [KatexOptions.throwOnError] set to `false` it never throws a [ParseError]: if
+/// [KatexOptions.throwOnError] set to `false` it never throws a [KatexParseException]: if
 /// [tex] cannot be parsed, the result shows the source in red.
-BoxNode renderToBox(String tex, {KatexOptions? options}) {
-  final opts = options ?? const KatexOptions();
+BoxNode renderToBox(String tex, {KatexOptions options = const KatexOptions()}) {
   try {
-    return renderNodesToBox(parseToNodes(tex, options: opts), options: opts);
-  } on ParseError {
-    if (opts.throwOnError) rethrow;
-    final color = opts.toSettings().errorColor;
-    return renderNodesToBox(errorTree(tex, color), options: opts);
+    return renderNodesToBox(
+      parseToNodes(tex, options: options),
+      options: options,
+    );
+  } on KatexParseException {
+    if (options.throwOnError) rethrow;
+    final color = options.toSettings().errorColor;
+    return renderNodesToBox(errorTree(tex, color), options: options);
   }
 }
 
@@ -103,19 +111,27 @@ BoxNode renderToBox(String tex, {KatexOptions? options}) {
 ///
 /// [KatexOptions.fontSize] scales the drawing. Invalid input is treated as in
 /// [renderToBox].
-String renderToSvg(String tex, {KatexOptions? options}) {
-  final opts = options ?? const KatexOptions();
-  final box = renderToBox(tex, options: opts);
-  return serializeBox(box, fontSize: defaultFontSize * opts.fontSize);
+String renderToSvg(String tex, {KatexOptions options = const KatexOptions()}) {
+  final box = renderToBox(tex, options: options);
+  return serializeBox(box, fontSize: defaultFontSize * options.fontSize);
 }
 
-/// The [Group] of [symbol] in [mode], or `null` if KaTeX does not know it there.
-Group? symbolGroup(Mode mode, String symbol) =>
+/// The outline of [codepoint] in [font] as SVG path data, or `null` if the font
+/// does not have it.
+///
+/// For a backend that fills paths instead of using the fonts. The path is in
+/// font units, [katexGlyphUnitsPerEm] to an em, with the y axis pointing up.
+String? katexGlyphPath(KatexFont font, int codepoint) =>
+    katexGlyphPaths[font.fontName]?[codepoint];
+
+/// The [SymbolGroup] of [symbol] in [mode], or `null` if KaTeX does not know it there.
+SymbolGroup? symbolGroup(ParseMode mode, String symbol) =>
     Symbols.table[mode]?[symbol]?.group;
 
 /// The names of all symbols of [mode] that are in [group]. Unmodifiable.
-Set<String> symbolsInGroup(Mode mode, Group group) => Set<String>.unmodifiable({
-  for (final MapEntry(:key, :value)
-      in (Symbols.table[mode] ?? const {}).entries)
-    if (value.group == group) key,
-});
+Set<String> symbolsInGroup(ParseMode mode, SymbolGroup group) =>
+    Set<String>.unmodifiable({
+      for (final MapEntry(:key, :value)
+          in (Symbols.table[mode] ?? const {}).entries)
+        if (value.group == group) key,
+    });

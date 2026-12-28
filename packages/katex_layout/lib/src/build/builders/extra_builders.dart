@@ -20,37 +20,40 @@ import 'package:katex_layout/src/svg/svg_geometry.g.dart' as geom;
 /// Registers the T-039 builders into [registry].
 void registerExtraBuilders(Map<String, GroupBuilder> registry) {
   registry['mathchoice'] = (node, options) =>
-      _buildMathChoice(node as ast.MathChoiceNode, options);
+      _buildMathChoice(node as ast.MathChoiceParseNode, options);
   registry['htmlmathml'] = (node, options) =>
-      _buildHtmlMathml(node as ast.HtmlMathmlNode, options);
+      _buildHtmlMathml(node as ast.HtmlMathmlParseNode, options);
   registry['html'] = (node, options) =>
-      _buildHtml(node as ast.HtmlNode, options);
+      _buildHtml(node as ast.HtmlParseNode, options);
   registry['href'] = (node, options) =>
-      _buildHref(node as ast.HrefNode, options);
+      _buildHref(node as ast.HrefParseNode, options);
   registry['vphantom'] = (node, options) =>
-      _buildVphantom(node as ast.VphantomNode, options);
+      _buildVphantom(node as ast.VphantomParseNode, options);
   registry['smash'] = (node, options) =>
-      _buildSmash(node as ast.SmashNode, options);
-  registry['lap'] = (node, options) => _buildLap(node as ast.LapNode, options);
+      _buildSmash(node as ast.SmashParseNode, options);
+  registry['lap'] = (node, options) =>
+      _buildLap(node as ast.LapParseNode, options);
   registry['horizBrace'] = (node, options) =>
-      _buildHorizBrace(node as ast.HorizBraceNode, options);
+      _buildHorizBrace(node as ast.HorizBraceParseNode, options);
   registry['xArrow'] = (node, options) =>
-      _buildXArrow(node as ast.XArrowNode, options);
+      _buildXArrow(node as ast.XArrowParseNode, options);
   registry['raisebox'] = (node, options) =>
-      _buildRaiseBox(node as ast.RaiseBoxNode, options);
+      _buildRaiseBox(node as ast.RaiseBoxParseNode, options);
   registry['vcenter'] = (node, options) =>
-      _buildVcenter(node as ast.VcenterNode, options);
-  registry['pmb'] = (node, options) => _buildPmb(node as ast.PmbNode, options);
-  registry['tag'] = (node, options) => _buildTag(node as ast.TagNode, options);
+      _buildVcenter(node as ast.VcenterParseNode, options);
+  registry['pmb'] = (node, options) =>
+      _buildPmb(node as ast.PmbParseNode, options);
+  registry['tag'] = (node, options) =>
+      _buildTag(node as ast.TagParseNode, options);
   registry['verb'] = (node, options) =>
-      _buildVerb(node as ast.VerbNode, options);
+      _buildVerb(node as ast.VerbParseNode, options);
   registry['hbox'] = (node, options) =>
-      _buildHbox(node as ast.HboxNode, options);
+      _buildHbox(node as ast.HboxParseNode, options);
 }
 
 // ---- hbox -----------------------------------------------------------------
 
-BoxNode _buildHbox(ast.HboxNode group, Options options) {
+BoxNode _buildHbox(ast.HboxParseNode group, Options options) {
   final elements = buildExpression(
     group.body,
     options.withFont(''),
@@ -61,7 +64,10 @@ BoxNode _buildHbox(ast.HboxNode group, Options options) {
 
 // ---- mathchoice -----------------------------------------------------------
 
-List<ast.ParseNode> _chooseMathStyle(ast.MathChoiceNode group, Options opts) {
+List<ast.ParseNode> _chooseMathStyle(
+  ast.MathChoiceParseNode group,
+  Options opts,
+) {
   switch (opts.style.size) {
     case 0: // Style.DISPLAY.size
       return group.display;
@@ -76,7 +82,7 @@ List<ast.ParseNode> _chooseMathStyle(ast.MathChoiceNode group, Options opts) {
   }
 }
 
-BoxNode _buildMathChoice(ast.MathChoiceNode group, Options options) {
+BoxNode _buildMathChoice(ast.MathChoiceParseNode group, Options options) {
   final body = _chooseMathStyle(group, options);
   final elements = buildExpression(body, options, isRealGroup: false);
   return makeFragment(elements);
@@ -86,12 +92,12 @@ BoxNode _buildMathChoice(ast.MathChoiceNode group, Options options) {
 // All three render only their HTML body in this backend (attributes/links are
 // visual no-ops). `\html@mathml` discards the MathML arg by design.
 
-BoxNode _buildHtmlMathml(ast.HtmlMathmlNode group, Options options) {
+BoxNode _buildHtmlMathml(ast.HtmlMathmlParseNode group, Options options) {
   final elements = buildExpression(group.html, options, isRealGroup: false);
   return makeFragment(elements);
 }
 
-BoxNode _buildHtml(ast.HtmlNode group, Options options) {
+BoxNode _buildHtml(ast.HtmlParseNode group, Options options) {
   final elements = buildExpression(group.body, options, isRealGroup: false);
   final id = group.attributes['id'];
   if (id == null) {
@@ -123,7 +129,7 @@ BoxNode _buildHtml(ast.HtmlNode group, Options options) {
   return SpanNode([makeFragment(elements)], classes: classes, sourceId: id);
 }
 
-BoxNode _buildHref(ast.HrefNode group, Options options) {
+BoxNode _buildHref(ast.HrefParseNode group, Options options) {
   final elements = buildExpression(group.body, options, isRealGroup: false);
   return makeFragment(elements);
 }
@@ -133,7 +139,7 @@ BoxNode _buildHref(ast.HrefNode group, Options options) {
 // an rlap. We keep the body's height/depth and cancel its advance width with a
 // trailing negative kern.
 
-BoxNode _buildVphantom(ast.VphantomNode group, Options options) {
+BoxNode _buildVphantom(ast.VphantomParseNode group, Options options) {
   final inner = buildGroup(group.body, options.withPhantom());
   return withAtomClass(
     makeFragment([inner, KernNode(-inner.width)]),
@@ -149,7 +155,7 @@ BoxNode _buildVphantom(ast.VphantomNode group, Options options) {
 // here — the content is rendered with its natural extent. The horizontal
 // layout is unaffected; this is a documented dimension-accuracy limitation.
 
-BoxNode _buildSmash(ast.SmashNode group, Options options) {
+BoxNode _buildSmash(ast.SmashParseNode group, Options options) {
   final inner = buildGroup(group.body, options);
   return withAtomClass(makeFragment([inner]), 'mord', options: options);
 }
@@ -160,17 +166,16 @@ BoxNode _buildSmash(ast.SmashNode group, Options options) {
 // trailing -width kern); `llap` extends left (leading -width kern); `clap`
 // centers (half kerns on both sides).
 
-BoxNode _buildLap(ast.LapNode group, Options options) {
+BoxNode _buildLap(ast.LapParseNode group, Options options) {
   final inner = buildGroup(group.body, options);
   final w = inner.width;
   final List<BoxNode> children;
   switch (group.alignment) {
-    case 'rlap':
+    case ast.LapAlignment.right:
       children = [inner, KernNode(-w)];
-    case 'llap':
+    case ast.LapAlignment.left:
       children = [KernNode(-w), inner];
-    case 'clap':
-    default:
+    case ast.LapAlignment.center:
       children = [KernNode(-w / 2), inner, KernNode(-w / 2)];
   }
   return withAtomClass(makeFragment(children), 'mord', options: options);
@@ -229,7 +234,7 @@ BoxNode _braceSvg(String label, double baseWidth) {
     // brace's central tooth visible; using "none" would flatten the curve.
     final cornerWidth = baseWidth * 0.251;
     final centerWidth = baseWidth * 0.5;
-    return HBox([
+    return HBoxNode([
       piece(paths[0], cornerWidth, SvgPreserveAspectRatio.xMinYMinSlice),
       piece(paths[1], centerWidth, SvgPreserveAspectRatio.xMidYMinSlice),
       piece(paths[2], cornerWidth, SvgPreserveAspectRatio.xMaxYMinSlice),
@@ -238,13 +243,13 @@ BoxNode _braceSvg(String label, double baseWidth) {
 
   // Two-piece bracket.
   final half = baseWidth / 2;
-  return HBox([
+  return HBoxNode([
     piece(paths[0], half, SvgPreserveAspectRatio.xMinYMinSlice),
     piece(paths[1], half, SvgPreserveAspectRatio.xMaxYMinSlice),
   ]);
 }
 
-BoxNode _buildHorizBrace(ast.HorizBraceNode group, Options options) =>
+BoxNode _buildHorizBrace(ast.HorizBraceParseNode group, Options options) =>
     _horizBrace(group, options, null);
 
 /// Builds a `\overbrace{…}^{label}` / `\underbrace{…}_{label}`: the brace with
@@ -252,21 +257,25 @@ BoxNode _buildHorizBrace(ast.HorizBraceNode group, Options options) =>
 /// path — KaTeX treats the brace like an op with `\limits`, so the label is the
 /// sup (over) or sub (under) rendered in script style and centered over the
 /// brace (the equation, not the note, controls the brace width).
-BoxNode buildHorizBraceSupSub(ast.SupSubNode grp, Options options) {
-  final group = grp.base! as ast.HorizBraceNode;
+BoxNode buildHorizBraceSupSub(ast.SupSubParseNode grp, Options options) {
+  final group = grp.base! as ast.HorizBraceParseNode;
   final label = group.isOver
       ? buildGroup(grp.sup, options.havingStyle(options.style.sup()), options)
       : buildGroup(grp.sub, options.havingStyle(options.style.sub()), options);
   return _horizBrace(group, options, label);
 }
 
-BoxNode _horizBrace(ast.HorizBraceNode group, Options options, BoxNode? label) {
+BoxNode _horizBrace(
+  ast.HorizBraceParseNode group,
+  Options options,
+  BoxNode? label,
+) {
   final body = buildGroup(group.base, options.havingBaseStyle(Style.DISPLAY));
   final braceBody = _braceSvg(group.label.substring(1), body.width);
   final braceClass = group.isOver ? 'mover' : 'munder';
 
   // First vlist: the braced content + the brace itself.
-  final VList vlist;
+  final VListNode vlist;
   if (group.isOver) {
     vlist = makeVList(
       positionType: VListPositionType.firstBaseline,
@@ -306,7 +315,7 @@ BoxNode _horizBrace(ast.HorizBraceNode group, Options options, BoxNode? label) {
       ? b
       : makeFragment([KernNode((totalWidth - b.width) / 2), b]);
 
-  final VList outer;
+  final VListNode outer;
   if (group.isOver) {
     outer = makeVList(
       positionType: VListPositionType.firstBaseline,
@@ -466,7 +475,7 @@ _arrowData = {
   }
   final half = width / 2;
   return (
-    body: HBox([
+    body: HBoxNode([
       piece(paths[0], half, SvgPreserveAspectRatio.xMinYMinSlice),
       piece(paths[1], half, SvgPreserveAspectRatio.xMaxYMinSlice),
     ]),
@@ -474,7 +483,7 @@ _arrowData = {
   );
 }
 
-BoxNode _buildXArrow(ast.XArrowNode group, Options options) {
+BoxNode _buildXArrow(ast.XArrowParseNode group, Options options) {
   final style = options.style;
 
   final upperGroup = buildGroup(group.body, options.havingStyle(style.sup()));
@@ -508,7 +517,7 @@ BoxNode _buildXArrow(ast.XArrowNode group, Options options) {
     upperShift -= upperGroup.depth;
   }
 
-  final VList vlist;
+  final VListNode vlist;
   if (lowerGroup != null) {
     final lowerShift =
         -axisHeight + lowerGroup.height + 0.5 * svg.height + 0.111;
@@ -539,7 +548,7 @@ BoxNode _buildXArrow(ast.XArrowNode group, Options options) {
 
 // ---- raisebox -------------------------------------------------------------
 
-BoxNode _buildRaiseBox(ast.RaiseBoxNode group, Options options) {
+BoxNode _buildRaiseBox(ast.RaiseBoxParseNode group, Options options) {
   final body = buildGroup(group.body, options);
   final dy = calculateSize(group.dy, options);
   return makeVList(
@@ -551,7 +560,7 @@ BoxNode _buildRaiseBox(ast.RaiseBoxNode group, Options options) {
 
 // ---- vcenter --------------------------------------------------------------
 
-BoxNode _buildVcenter(ast.VcenterNode group, Options options) {
+BoxNode _buildVcenter(ast.VcenterParseNode group, Options options) {
   final body = buildGroup(group.body, options);
   final axisHeight = options.fontMetrics().axisHeight;
   final dy = 0.5 * ((body.height - axisHeight) - (body.depth + axisHeight));
@@ -567,7 +576,7 @@ BoxNode _buildVcenter(ast.VcenterNode group, Options options) {
 // has no shadow, so we render the body with its derived math class (the visual
 // bolding is a documented backend limitation, but spacing/extent are correct).
 
-BoxNode _buildPmb(ast.PmbNode group, Options options) {
+BoxNode _buildPmb(ast.PmbParseNode group, Options options) {
   final elements = buildExpression(group.body, options, isRealGroup: true);
   return withAtomClass(
     makeFragment(elements),
@@ -578,7 +587,7 @@ BoxNode _buildPmb(ast.PmbNode group, Options options) {
 
 // ---- verb -----------------------------------------------------------------
 
-BoxNode _buildVerb(ast.VerbNode group, Options options) {
+BoxNode _buildVerb(ast.VerbParseNode group, Options options) {
   final text = group.body.replaceAll(' ', group.star ? '␣' : ' ');
   final newOptions = options.havingStyle(options.style.text());
   final body = <BoxNode>[];
@@ -611,7 +620,7 @@ BoxNode _buildVerb(ast.VerbNode group, Options options) {
 // built tag as the final child). The tag column placement matches the
 // array-environment tags (`leqno` is meaningless here — a bare formula has
 // no number column to mirror — so the tag always goes last, as in KaTeX).
-BoxNode _buildTag(ast.TagNode group, Options options) {
+BoxNode _buildTag(ast.TagParseNode group, Options options) {
   final body = buildExpression(group.body, options, isRealGroup: true);
   final tag = buildExpression(group.tag, options, isRealGroup: true);
   return makeFragment([

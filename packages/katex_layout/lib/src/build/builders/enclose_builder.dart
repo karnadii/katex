@@ -47,7 +47,7 @@ BoxNode _pad(
 ) {
   final horizontal = (leftPad == 0 && rightPad == 0)
       ? inner
-      : HBox(<BoxNode>[KernNode(leftPad), inner, KernNode(rightPad)]);
+      : HBoxNode(<BoxNode>[KernNode(leftPad), inner, KernNode(rightPad)]);
   if (topPad == 0 && bottomPad == 0) {
     return horizontal;
   }
@@ -183,7 +183,7 @@ BoxNode _buildPhase(BoxNode inner, Options options) {
   // Pad the body on the left only (KaTeX: inner.style.paddingLeft), and grow
   // the depth so the angle fits below the body. A zero-width strut at the new
   // bottom extends the depth without moving the baseline.
-  final padded = HBox(<BoxNode>[
+  final padded = HBoxNode(<BoxNode>[
     KernNode(leftPad),
     makeVList(
       positionType: VListPositionType.individualShift,

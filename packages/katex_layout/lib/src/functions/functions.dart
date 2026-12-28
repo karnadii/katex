@@ -75,12 +75,13 @@ void ensureRegistered() {
 // Helpers shared by handlers
 // ---------------------------------------------------------------------------
 
-/// Asserts [node] is a [TextOrdNode] and returns it.
-TextOrdNode _assertTextord(ParseNode node) => assertNodeType(node, 'textord');
+/// Asserts [node] is a [TextOrdParseNode] and returns it.
+TextOrdParseNode _assertTextord(ParseNode node) =>
+    assertNodeType(node, 'textord');
 
-SizeNode _assertSize(ParseNode node) => assertNodeType(node, 'size');
+SizeParseNode _assertSize(ParseNode node) => assertNodeType(node, 'size');
 
-ColorTokenNode _assertColorToken(ParseNode node) =>
+ColorTokenParseNode _assertColorToken(ParseNode node) =>
     assertNodeType(node, 'color-token');
 
 /// Returns [node] if it is a symbol parse node, else `null`.
@@ -89,24 +90,28 @@ SymbolParseNode? _checkSymbolNode(ParseNode? node) =>
 
 bool _isCharacterBox(ParseNode node) {
   // Mirrors KaTeX's utils.isCharacterBox for the MVP node set.
-  final base = node is OrdGroupNode && node.body.isNotEmpty
+  final base = node is OrdGroupParseNode && node.body.isNotEmpty
       ? node.body[0]
       : node;
-  return base is MathOrdNode ||
-      base is TextOrdNode ||
-      base is AtomNode ||
-      base is SpacingNode;
+  return base is MathOrdParseNode ||
+      base is TextOrdParseNode ||
+      base is AtomParseNode ||
+      base is SpacingParseNode;
 }
 
 // ---------------------------------------------------------------------------
 // genfrac.ts
 // ---------------------------------------------------------------------------
 
-ParseNode _wrapWithStyle(GenfracNode frac, StyleStr? style) {
+ParseNode _wrapWithStyle(GenfracParseNode frac, MathStyle? style) {
   if (style == null) {
     return frac;
   }
-  return StylingNode(mode: frac.mode, style: style, body: <ParseNode>[frac]);
+  return StylingParseNode(
+    mode: frac.mode,
+    style: style,
+    body: <ParseNode>[frac],
+  );
 }
 
 void _registerGenfrac() {
@@ -157,17 +162,17 @@ void _registerGenfrac() {
             leftDelim = '[';
             rightDelim = ']';
           default:
-            throw ParseError('Unrecognized genfrac command');
+            throw KatexParseException('Unrecognized genfrac command');
         }
         final continued = funcName == r'\cfrac';
-        StyleStr? style;
+        MathStyle? style;
         if (continued || funcName.startsWith(r'\d')) {
-          style = StyleStr.display;
+          style = MathStyle.display;
         } else if (funcName.startsWith(r'\t')) {
-          style = StyleStr.text;
+          style = MathStyle.text;
         }
         return _wrapWithStyle(
-          GenfracNode(
+          GenfracParseNode(
             mode: context.parser.mode,
             numer: numer,
             denom: denom,
@@ -203,9 +208,9 @@ void _registerGenfrac() {
           case r'\brack':
             replaceWith = r'\\brackfrac';
           default:
-            throw ParseError('Unrecognized infix genfrac command');
+            throw KatexParseException('Unrecognized infix genfrac command');
         }
-        return InfixNode(
+        return InfixParseNode(
           mode: context.parser.mode,
           replaceWith: replaceWith,
           token: context.token?.text,
@@ -214,11 +219,11 @@ void _registerGenfrac() {
     ),
   );
 
-  const stylArray = <StyleStr>[
-    StyleStr.display,
-    StyleStr.text,
-    StyleStr.script,
-    StyleStr.scriptscript,
+  const stylArray = <MathStyle>[
+    MathStyle.display,
+    MathStyle.text,
+    MathStyle.script,
+    MathStyle.scriptscript,
   ];
 
   String? delimFromValue(String delimString) {
@@ -246,12 +251,13 @@ void _registerGenfrac() {
         final numer = args[4];
         final denom = args[5];
         final leftNode = normalizeArgument(args[0]);
-        final leftDelim = leftNode is AtomNode && leftNode.family == Group.open
+        final leftDelim =
+            leftNode is AtomParseNode && leftNode.family == SymbolGroup.open
             ? delimFromValue(leftNode.text)
             : null;
         final rightNode = normalizeArgument(args[1]);
         final rightDelim =
-            rightNode is AtomNode && rightNode.family == Group.close
+            rightNode is AtomParseNode && rightNode.family == SymbolGroup.close
             ? delimFromValue(rightNode.text)
             : null;
         final barNode = _assertSize(args[2]);
@@ -263,9 +269,9 @@ void _registerGenfrac() {
           barSize = barNode.value;
           hasBarLine = barSize.number > 0;
         }
-        StyleStr? size;
+        MathStyle? size;
         final styl = args[3];
-        if (styl is OrdGroupNode) {
+        if (styl is OrdGroupParseNode) {
           if (styl.body.isNotEmpty) {
             final textOrd = _assertTextord(styl.body[0]);
             size = stylArray[int.parse(textOrd.text)];
@@ -275,7 +281,7 @@ void _registerGenfrac() {
           size = stylArray[int.parse(textOrd.text)];
         }
         return _wrapWithStyle(
-          GenfracNode(
+          GenfracParseNode(
             mode: context.parser.mode,
             numer: numer,
             denom: denom,
@@ -306,7 +312,11 @@ void _registerSqrt() {
       handler: (context, args, optArgs) {
         final index = optArgs[0];
         final body = args[0];
-        return SqrtNode(mode: context.parser.mode, body: body, index: index);
+        return SqrtParseNode(
+          mode: context.parser.mode,
+          body: body,
+          index: index,
+        );
       },
     ),
   );
@@ -379,7 +389,7 @@ void _registerOp() {
         if (fName.length == 1) {
           fName = _singleCharBigOps[fName]!;
         }
-        return OpNode(
+        return OpParseNode(
           mode: context.parser.mode,
           limits: true,
           parentIsSupSub: false,
@@ -398,7 +408,7 @@ void _registerOp() {
       numArgs: 1,
       primitive: true,
       handler: (context, args, optArgs) {
-        return OpNode(
+        return OpParseNode(
           mode: context.parser.mode,
           limits: false,
           parentIsSupSub: false,
@@ -449,7 +459,7 @@ void _registerOp() {
       type: 'op',
       numArgs: 0,
       handler: (context, args, optArgs) {
-        return OpNode(
+        return OpParseNode(
           mode: context.parser.mode,
           limits: false,
           parentIsSupSub: false,
@@ -476,7 +486,7 @@ void _registerOp() {
       type: 'op',
       numArgs: 0,
       handler: (context, args, optArgs) {
-        return OpNode(
+        return OpParseNode(
           mode: context.parser.mode,
           limits: true,
           parentIsSupSub: false,
@@ -512,7 +522,7 @@ void _registerOp() {
         if (fName.length == 1) {
           fName = _singleCharIntegrals[fName]!;
         }
-        return OpNode(
+        return OpParseNode(
           mode: context.parser.mode,
           limits: false,
           parentIsSupSub: false,
@@ -531,7 +541,7 @@ void _registerOperatorname() {
       type: 'operatorname',
       numArgs: 1,
       handler: (context, args, optArgs) {
-        return OperatorNameNode(
+        return OperatorNameParseNode(
           mode: context.parser.mode,
           body: ordargument(args[0]),
           alwaysHandleSupSub: context.funcName == r'\operatornamewithlimits',
@@ -608,12 +618,12 @@ SymbolParseNode _checkDelimiter(ParseNode delim, FunctionContext context) {
   if (symDelim != null && _delimiters.contains(symDelim.text)) {
     return symDelim;
   } else if (symDelim != null) {
-    throw ParseError(
+    throw KatexParseException(
       "Invalid delimiter '${symDelim.text}' after '${context.funcName}'",
       loc: context.token?.loc,
     );
   } else {
-    throw ParseError(
+    throw KatexParseException(
       "Invalid delimiter type '${delim.type}'",
       loc: context.token?.loc,
     );
@@ -650,7 +660,7 @@ void _registerDelimiters() {
       handler: (context, args, optArgs) {
         final delim = _checkDelimiter(args[0], context);
         final info = _delimiterSizes[context.funcName]!;
-        return DelimsizingNode(
+        return DelimsizingParseNode(
           mode: context.parser.mode,
           size: info.size,
           mclass: info.mclass,
@@ -670,9 +680,11 @@ void _registerDelimiters() {
       handler: (context, args, optArgs) {
         final color = context.parser.gullet.macros.get(r'\current@color');
         if (color != null && color is! String) {
-          throw ParseError(r'\current@color set to non-string in \right');
+          throw KatexParseException(
+            r'\current@color set to non-string in \right',
+          );
         }
-        return LeftRightRightNode(
+        return LeftRightRightParseNode(
           mode: context.parser.mode,
           delim: _checkDelimiter(args[0], context).text,
           color: color is String ? color : null,
@@ -696,10 +708,10 @@ void _registerDelimiters() {
         parser.leftrightDepth--;
         parser.expect(r'\right', consume: false);
         final right = parser.parseFunction(null, null);
-        if (right is! LeftRightRightNode) {
-          throw ParseError(r'Expected \right after \left body');
+        if (right is! LeftRightRightParseNode) {
+          throw KatexParseException(r'Expected \right after \left body');
         }
-        return LeftRightNode(
+        return LeftRightParseNode(
           mode: parser.mode,
           body: body,
           left: delim.text,
@@ -720,12 +732,12 @@ void _registerDelimiters() {
       handler: (context, args, optArgs) {
         final delim = _checkDelimiter(args[0], context);
         if (context.parser.leftrightDepth == 0) {
-          throw ParseError(
+          throw KatexParseException(
             r'\middle without preceding \left',
             loc: context.token?.loc,
           );
         }
-        return MiddleNode(mode: context.parser.mode, delim: delim.text);
+        return MiddleParseNode(mode: context.parser.mode, delim: delim.text);
       },
     ),
   );
@@ -790,7 +802,7 @@ void _registerAccent() {
             context.funcName == r'\widehat' ||
             context.funcName == r'\widetilde' ||
             context.funcName == r'\widecheck';
-        return AccentNode(
+        return AccentParseNode(
           mode: context.parser.mode,
           label: context.funcName,
           isStretchy: isStretchy,
@@ -826,14 +838,14 @@ void _registerAccent() {
       handler: (context, args, optArgs) {
         final base = args[0];
         var mode = context.parser.mode;
-        if (mode == Mode.math) {
+        if (mode == ParseMode.math) {
           context.parser.settings.reportNonstrict(
             'mathVsTextAccents',
             "LaTeX's accent ${context.funcName} works only in text mode",
           );
-          mode = Mode.text;
+          mode = ParseMode.text;
         }
-        return AccentNode(
+        return AccentParseNode(
           mode: mode,
           label: context.funcName,
           isStretchy: false,
@@ -863,7 +875,7 @@ void _registerAccentUnder() {
       type: 'accentUnder',
       numArgs: 1,
       handler: (context, args, optArgs) {
-        return AccentUnderNode(
+        return AccentUnderParseNode(
           mode: context.parser.mode,
           label: context.funcName,
           base: args[0],
@@ -908,7 +920,7 @@ void _registerFont() {
       handler: (context, args, optArgs) {
         final body = normalizeArgument(args[0]);
         final func = _fontAliases[context.funcName] ?? context.funcName;
-        return FontNode(
+        return FontParseNode(
           mode: context.parser.mode,
           font: func.substring(1),
           body: body,
@@ -925,11 +937,15 @@ void _registerFont() {
       numArgs: 1,
       handler: (context, args, optArgs) {
         final body = args[0];
-        return MclassNode(
+        return MclassParseNode(
           mode: context.parser.mode,
           mclass: _binrelClass(body),
           body: <ParseNode>[
-            FontNode(mode: context.parser.mode, font: 'boldsymbol', body: body),
+            FontParseNode(
+              mode: context.parser.mode,
+              font: 'boldsymbol',
+              body: body,
+            ),
           ],
           isCharacterBox: _isCharacterBox(body),
         );
@@ -951,10 +967,10 @@ void _registerFont() {
           breakOnInfix: true,
           breakOnTokenText: context.breakOnTokenText,
         );
-        return FontNode(
+        return FontParseNode(
           mode: mode,
           font: 'math${context.funcName.substring(1)}',
-          body: OrdGroupNode(mode: parser.mode, body: body),
+          body: OrdGroupParseNode(mode: parser.mode, body: body),
         );
       },
     ),
@@ -976,7 +992,7 @@ void _registerColor() {
       handler: (context, args, optArgs) {
         final color = _assertColorToken(args[0]).color;
         final body = args[1];
-        return ColorNode(
+        return ColorParseNode(
           mode: context.parser.mode,
           color: color,
           body: ordargument(body),
@@ -999,7 +1015,11 @@ void _registerColor() {
           breakOnInfix: true,
           breakOnTokenText: context.breakOnTokenText,
         );
-        return ColorNode(mode: context.parser.mode, color: color, body: body);
+        return ColorParseNode(
+          mode: context.parser.mode,
+          color: color,
+          body: body,
+        );
       },
     ),
   );
@@ -1035,7 +1055,7 @@ void _registerSizing() {
           breakOnInfix: false,
           breakOnTokenText: context.breakOnTokenText,
         );
-        return SizingNode(
+        return SizingParseNode(
           mode: context.parser.mode,
           size: _sizeFuncs.indexOf(context.funcName) + 1,
           body: body,
@@ -1049,11 +1069,11 @@ void _registerSizing() {
 // styling.ts
 // ---------------------------------------------------------------------------
 
-const Map<String, StyleStr> _styleMap = <String, StyleStr>{
-  'display': StyleStr.display,
-  'text': StyleStr.text,
-  'script': StyleStr.script,
-  'scriptscript': StyleStr.scriptscript,
+const Map<String, MathStyle> _styleMap = <String, MathStyle>{
+  'display': MathStyle.display,
+  'text': MathStyle.text,
+  'script': MathStyle.script,
+  'scriptscript': MathStyle.scriptscript,
 };
 
 void _registerStyling() {
@@ -1078,9 +1098,13 @@ void _registerStyling() {
         final styleName = funcName.substring(1, funcName.length - 5);
         final style = _styleMap[styleName];
         if (style == null) {
-          throw ParseError('Unknown style: $styleName');
+          throw KatexParseException('Unknown style: $styleName');
         }
-        return StylingNode(mode: context.parser.mode, style: style, body: body);
+        return StylingParseNode(
+          mode: context.parser.mode,
+          style: style,
+          body: body,
+        );
       },
     ),
   );
@@ -1097,7 +1121,7 @@ void _registerOverlineUnderline() {
       type: 'overline',
       numArgs: 1,
       handler: (context, args, optArgs) =>
-          OverlineNode(mode: context.parser.mode, body: args[0]),
+          OverlineParseNode(mode: context.parser.mode, body: args[0]),
     ),
   );
 
@@ -1108,7 +1132,7 @@ void _registerOverlineUnderline() {
       numArgs: 1,
       allowedInText: true,
       handler: (context, args, optArgs) =>
-          UnderlineNode(mode: context.parser.mode, body: args[0]),
+          UnderlineParseNode(mode: context.parser.mode, body: args[0]),
     ),
   );
 }
@@ -1138,7 +1162,7 @@ void _registerText() {
       allowedInArgument: true,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        return TextNode(
+        return TextParseNode(
           mode: context.parser.mode,
           body: ordargument(args[0]),
           font: context.funcName,
@@ -1153,10 +1177,12 @@ void _registerText() {
 // ---------------------------------------------------------------------------
 
 MathClass _binrelClass(ParseNode arg) {
-  final atom = arg is OrdGroupNode && arg.body.isNotEmpty ? arg.body[0] : arg;
-  if (atom is AtomNode &&
-      (atom.family == Group.bin || atom.family == Group.rel)) {
-    return atom.family == Group.bin ? MathClass.mbin : MathClass.mrel;
+  final atom = arg is OrdGroupParseNode && arg.body.isNotEmpty
+      ? arg.body[0]
+      : arg;
+  if (atom is AtomParseNode &&
+      (atom.family == SymbolGroup.bin || atom.family == SymbolGroup.rel)) {
+    return atom.family == SymbolGroup.bin ? MathClass.mbin : MathClass.mrel;
   }
   return MathClass.mord;
 }
@@ -1180,7 +1206,7 @@ void _registerMclass() {
       primitive: true,
       handler: (context, args, optArgs) {
         final body = args[0];
-        return MclassNode(
+        return MclassParseNode(
           mode: context.parser.mode,
           mclass: _mclassNames[context.funcName]!,
           body: ordargument(body),
@@ -1197,7 +1223,7 @@ void _registerMclass() {
       type: 'mclass',
       numArgs: 2,
       handler: (context, args, optArgs) {
-        return MclassNode(
+        return MclassParseNode(
           mode: context.parser.mode,
           mclass: _binrelClass(args[0]),
           body: ordargument(args[1]),
@@ -1220,7 +1246,7 @@ void _registerMclass() {
         final mclass = funcName != r'\stackrel'
             ? _binrelClass(baseArg)
             : MathClass.mrel;
-        final baseOp = OpNode(
+        final baseOp = OpParseNode(
           mode: baseArg.mode,
           limits: true,
           alwaysHandleSupSub: true,
@@ -1230,9 +1256,17 @@ void _registerMclass() {
           body: ordargument(baseArg),
         );
         final supsub = funcName == r'\underset'
-            ? SupSubNode(mode: shiftedArg.mode, base: baseOp, sub: shiftedArg)
-            : SupSubNode(mode: shiftedArg.mode, base: baseOp, sup: shiftedArg);
-        return MclassNode(
+            ? SupSubParseNode(
+                mode: shiftedArg.mode,
+                base: baseOp,
+                sub: shiftedArg,
+              )
+            : SupSubParseNode(
+                mode: shiftedArg.mode,
+                base: baseOp,
+                sup: shiftedArg,
+              );
+        return MclassParseNode(
           mode: context.parser.mode,
           mclass: mclass,
           body: <ParseNode>[supsub],
@@ -1272,7 +1306,7 @@ void _registerKern() {
                     'not ${size.value.unit} units',
               );
             }
-            if (parser.mode != Mode.math) {
+            if (parser.mode != ParseMode.math) {
               parser.settings.reportNonstrict(
                 'mathVsTextUnits',
                 "LaTeX's $funcName works only in math mode",
@@ -1306,7 +1340,7 @@ void _registerRelax() {
       allowedInText: true,
       allowedInArgument: true,
       handler: (context, args, optArgs) =>
-          InternalNode(mode: context.parser.mode),
+          InternalParseNode(mode: context.parser.mode),
     ),
   );
 }
@@ -1325,8 +1359,8 @@ void _registerEnvironmentCommands() {
       handler: (context, args, optArgs) {
         final parser = context.parser;
         final nameGroup = args[0];
-        if (nameGroup is! OrdGroupNode) {
-          throw ParseError('Invalid environment name');
+        if (nameGroup is! OrdGroupParseNode) {
+          throw KatexParseException('Invalid environment name');
         }
         final envNameBuf = StringBuffer();
         for (final node in nameGroup.body) {
@@ -1337,7 +1371,7 @@ void _registerEnvironmentCommands() {
         if (context.funcName == r'\begin') {
           final env = environments[envName];
           if (env == null) {
-            throw ParseError('No such environment: $envName');
+            throw KatexParseException('No such environment: $envName');
           }
           final parsed = parser.parseEnvironmentArguments(
             '\\begin{$envName}',
@@ -1351,18 +1385,18 @@ void _registerEnvironmentCommands() {
           final result = env.handler(envContext, parsed.args, parsed.optArgs);
           parser.expect(r'\end', consume: false);
           final end = parser.parseFunction(null, null);
-          if (end is! EnvironmentNode) {
-            throw ParseError(r'Expected \end after environment body');
+          if (end is! EnvironmentParseNode) {
+            throw KatexParseException(r'Expected \end after environment body');
           }
           if (end.name != envName) {
-            throw ParseError(
+            throw KatexParseException(
               'Mismatch: \\begin{$envName} matched by \\end{${end.name}}',
             );
           }
           return result;
         }
 
-        return EnvironmentNode(mode: parser.mode, name: envName);
+        return EnvironmentParseNode(mode: parser.mode, name: envName);
       },
     ),
   );
@@ -1385,7 +1419,7 @@ void _registerGenfracExtras() {
       argTypes: const <ArgType?>[ArgType.size],
       infix: true,
       handler: (context, args, optArgs) {
-        return InfixNode(
+        return InfixParseNode(
           mode: context.parser.mode,
           replaceWith: r'\\abovefrac',
           size: _assertSize(args[0]).value,
@@ -1406,18 +1440,18 @@ void _registerGenfracExtras() {
         final numer = args[0];
         final barNode = args[1];
         // The middle arg arrives via handleInfixNodes as the original infix
-        // node carrying the size; accept either a SizeNode or an InfixNode.
+        // node carrying the size; accept either a SizeParseNode or an InfixParseNode.
         final Measurement barSize;
-        if (barNode is SizeNode) {
+        if (barNode is SizeParseNode) {
           barSize = barNode.value;
-        } else if (barNode is InfixNode && barNode.size != null) {
+        } else if (barNode is InfixParseNode && barNode.size != null) {
           barSize = barNode.size!;
         } else {
-          throw ParseError(r'\\abovefrac expected a size');
+          throw KatexParseException(r'\\abovefrac expected a size');
         }
         final denom = args[2];
         final hasBarLine = barSize.number > 0;
-        return GenfracNode(
+        return GenfracParseNode(
           mode: context.parser.mode,
           numer: numer,
           denom: denom,
@@ -1442,7 +1476,7 @@ void _registerMathChoice() {
       numArgs: 4,
       primitive: true,
       handler: (context, args, optArgs) {
-        return MathChoiceNode(
+        return MathChoiceParseNode(
           mode: context.parser.mode,
           display: ordargument(args[0]),
           text: ordargument(args[1]),
@@ -1467,7 +1501,7 @@ void _registerHtmlMathml() {
       allowedInArgument: true,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        return HtmlMathmlNode(
+        return HtmlMathmlParseNode(
           mode: context.parser.mode,
           html: ordargument(args[0]),
           mathml: ordargument(args[1]),
@@ -1526,7 +1560,7 @@ void _registerHtml() {
             for (final item in data) {
               final firstEquals = item.indexOf('=');
               if (firstEquals < 0) {
-                throw ParseError(
+                throw KatexParseException(
                   "\\htmlData key/value '$item' missing equals sign",
                 );
               }
@@ -1539,13 +1573,13 @@ void _registerHtml() {
               'attributes': attributes,
             };
           default:
-            throw ParseError('Unrecognized html command');
+            throw KatexParseException('Unrecognized html command');
         }
 
         if (!parser.settings.isTrusted(trustContext)) {
           return parser.formatUnsupportedCmd(funcName);
         }
-        return HtmlNode(
+        return HtmlParseNode(
           mode: parser.mode,
           attributes: attributes,
           body: ordargument(body),
@@ -1577,7 +1611,11 @@ void _registerHref() {
         })) {
           return parser.formatUnsupportedCmd(r'\href');
         }
-        return HrefNode(mode: parser.mode, href: href, body: ordargument(body));
+        return HrefParseNode(
+          mode: parser.mode,
+          href: href,
+          body: ordargument(body),
+        );
       },
     ),
   );
@@ -1604,14 +1642,14 @@ void _registerHref() {
           if (c == '~') {
             c = r'\textasciitilde';
           }
-          chars.add(TextOrdNode(mode: Mode.text, text: c));
+          chars.add(TextOrdParseNode(mode: ParseMode.text, text: c));
         }
-        final bodyNode = TextNode(
+        final bodyNode = TextParseNode(
           mode: parser.mode,
           body: chars,
           font: r'\texttt',
         );
-        return HrefNode(
+        return HrefParseNode(
           mode: parser.mode,
           href: href,
           body: ordargument(bodyNode),
@@ -1633,7 +1671,7 @@ void _registerPhantom() {
       numArgs: 1,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        return PhantomNode(
+        return PhantomParseNode(
           mode: context.parser.mode,
           body: ordargument(args[0]),
         );
@@ -1648,7 +1686,7 @@ void _registerPhantom() {
       numArgs: 1,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        return VphantomNode(mode: context.parser.mode, body: args[0]);
+        return VphantomParseNode(mode: context.parser.mode, body: args[0]);
       },
     ),
   );
@@ -1670,7 +1708,7 @@ void _registerSmash() {
         var smashHeight = false;
         var smashDepth = false;
         final tbArg = optArgs[0];
-        if (tbArg is OrdGroupNode) {
+        if (tbArg is OrdGroupParseNode) {
           for (final node in tbArg.body) {
             final letter = node is SymbolParseNode ? node.text : '';
             if (letter == 't') {
@@ -1687,7 +1725,7 @@ void _registerSmash() {
           smashHeight = true;
           smashDepth = true;
         }
-        return SmashNode(
+        return SmashParseNode(
           mode: context.parser.mode,
           body: args[0],
           smashHeight: smashHeight,
@@ -1710,9 +1748,13 @@ void _registerLap() {
       numArgs: 1,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        return LapNode(
+        return LapParseNode(
           mode: context.parser.mode,
-          alignment: context.funcName.substring(5),
+          alignment: switch (context.funcName) {
+            r'\mathllap' => LapAlignment.left,
+            r'\mathrlap' => LapAlignment.right,
+            _ => LapAlignment.center,
+          },
           body: args[0],
         );
       },
@@ -1731,7 +1773,7 @@ void _registerHorizBrace() {
       type: 'horizBrace',
       numArgs: 1,
       handler: (context, args, optArgs) {
-        return HorizBraceNode(
+        return HorizBraceParseNode(
           mode: context.parser.mode,
           label: context.funcName,
           isOver: context.funcName.contains(r'\over'),
@@ -1782,7 +1824,7 @@ void _registerXArrow() {
       numArgs: 1,
       numOptionalArgs: 1,
       handler: (context, args, optArgs) {
-        return XArrowNode(
+        return XArrowParseNode(
           mode: context.parser.mode,
           label: context.funcName,
           body: args[0],
@@ -1805,7 +1847,7 @@ void _registerCd() {
       type: 'cdlabel',
       numArgs: 1,
       handler: (context, args, optArgs) {
-        return CdLabelNode(
+        return CdLabelParseNode(
           mode: context.parser.mode,
           side: context.funcName == r'\\cdleft'
               ? CdLabelSide.left
@@ -1821,7 +1863,7 @@ void _registerCd() {
       type: 'cdlabelparent',
       numArgs: 1,
       handler: (context, args, optArgs) {
-        return CdParentNode(mode: context.parser.mode, fragment: args[0]);
+        return CdParentParseNode(mode: context.parser.mode, fragment: args[0]);
       },
     ),
   );
@@ -1848,7 +1890,7 @@ final RegExp _controlSequenceForbidden = RegExp(r'^(?:[\\{}$&#^_]|EOF)$');
 String _checkControlSequence(Token tok) {
   final name = tok.text;
   if (_controlSequenceForbidden.hasMatch(name)) {
-    throw ParseError('Expected a control sequence', loc: tok.loc);
+    throw KatexParseException('Expected a control sequence', loc: tok.loc);
   }
   return name;
 }
@@ -1904,15 +1946,18 @@ void _registerDef() {
             token.text = _globalMap[token.text]!;
           }
           final fn = parser.parseFunction(null, null);
-          if (fn is! InternalNode) {
-            throw ParseError(
+          if (fn is! InternalParseNode) {
+            throw KatexParseException(
               'Invalid token after macro prefix',
               loc: token.loc,
             );
           }
           return fn;
         }
-        throw ParseError('Invalid token after macro prefix', loc: token.loc);
+        throw KatexParseException(
+          'Invalid token after macro prefix',
+          loc: token.loc,
+        );
       },
     ),
   );
@@ -1932,7 +1977,10 @@ void _registerDef() {
         var tok = gullet.popToken();
         final name = tok.text;
         if (_controlSequenceForbidden.hasMatch(name)) {
-          throw ParseError('Expected a control sequence', loc: tok.loc);
+          throw KatexParseException(
+            'Expected a control sequence',
+            loc: tok.loc,
+          );
         }
 
         var numArgs = 0;
@@ -1950,15 +1998,19 @@ void _registerDef() {
             }
             tok = gullet.popToken();
             if (!RegExp(r'^[1-9]$').hasMatch(tok.text)) {
-              throw ParseError('Invalid argument number "${tok.text}"');
+              throw KatexParseException(
+                'Invalid argument number "${tok.text}"',
+              );
             }
             if (int.parse(tok.text) != numArgs + 1) {
-              throw ParseError('Argument number "${tok.text}" out of order');
+              throw KatexParseException(
+                'Argument number "${tok.text}" out of order',
+              );
             }
             numArgs++;
             delimiters.add(<String>[]);
           } else if (tok.text == 'EOF') {
-            throw ParseError('Expected a macro definition');
+            throw KatexParseException('Expected a macro definition');
           } else {
             delimiters[numArgs].add(tok.text);
           }
@@ -1981,7 +2033,7 @@ void _registerDef() {
           ),
           global: funcName == _globalMap[funcName],
         );
-        return InternalNode(mode: parser.mode);
+        return InternalParseNode(mode: parser.mode);
       },
     ),
   );
@@ -2005,7 +2057,7 @@ void _registerDef() {
           tok,
           global: context.funcName == r'\\globallet',
         );
-        return InternalNode(mode: parser.mode);
+        return InternalParseNode(mode: parser.mode);
       },
     ),
   );
@@ -2032,7 +2084,7 @@ void _registerDef() {
         parser.gullet
           ..pushToken(tok)
           ..pushToken(middle);
-        return InternalNode(mode: parser.mode);
+        return InternalParseNode(mode: parser.mode);
       },
     ),
   );
@@ -2051,8 +2103,8 @@ void _registerChar() {
       allowedInText: true,
       handler: (context, args, optArgs) {
         final arg = args[0];
-        if (arg is! OrdGroupNode) {
-          throw ParseError(r'\@char expected a grouped argument');
+        if (arg is! OrdGroupParseNode) {
+          throw KatexParseException(r'\@char expected a grouped argument');
         }
         final numberBuf = StringBuffer();
         for (final node in arg.body) {
@@ -2062,9 +2114,13 @@ void _registerChar() {
         final code = int.tryParse(numberStr);
         final String text;
         if (code == null) {
-          throw ParseError('\\@char has non-numeric argument $numberStr');
+          throw KatexParseException(
+            '\\@char has non-numeric argument $numberStr',
+          );
         } else if (code < 0 || code >= 0x10ffff) {
-          throw ParseError('\\@char with invalid code point $numberStr');
+          throw KatexParseException(
+            '\\@char with invalid code point $numberStr',
+          );
         } else if (code <= 0xffff) {
           text = String.fromCharCode(code);
         } else {
@@ -2075,7 +2131,7 @@ void _registerChar() {
             (c & 0x3ff) + 0xdc00,
           ]);
         }
-        return TextOrdNode(mode: context.parser.mode, text: text);
+        return TextOrdParseNode(mode: context.parser.mode, text: text);
       },
     ),
   );
@@ -2095,7 +2151,7 @@ void _registerVerb() {
       handler: (context, args, optArgs) {
         // \verb and \verb* are handled directly in the Parser. Reaching here
         // means the two delimiters failed to match in the Lexer's regex.
-        throw ParseError(
+        throw KatexParseException(
           r'\verb ended by end of line instead of matching delimiter',
         );
       },
@@ -2117,7 +2173,7 @@ void _registerRaiseBox() {
       allowedInText: true,
       handler: (context, args, optArgs) {
         final amount = _assertSize(args[0]).value;
-        return RaiseBoxNode(
+        return RaiseBoxParseNode(
           mode: context.parser.mode,
           dy: amount,
           body: args[1],
@@ -2139,7 +2195,7 @@ void _registerVcenter() {
       numArgs: 1,
       argTypes: const <ArgType?>[null],
       handler: (context, args, optArgs) {
-        return VcenterNode(mode: context.parser.mode, body: args[0]);
+        return VcenterParseNode(mode: context.parser.mode, body: args[0]);
       },
     ),
   );
@@ -2157,7 +2213,7 @@ void _registerPmb() {
       numArgs: 1,
       allowedInText: true,
       handler: (context, args, optArgs) {
-        return PmbNode(
+        return PmbParseNode(
           mode: context.parser.mode,
           mclass: _binrelClass(args[0]),
           body: ordargument(args[0]),
@@ -2182,7 +2238,10 @@ void _registerHbox() {
       allowedInText: true,
       primitive: true,
       handler: (context, args, optArgs) {
-        return HboxNode(mode: context.parser.mode, body: ordargument(args[0]));
+        return HboxParseNode(
+          mode: context.parser.mode,
+          body: ordargument(args[0]),
+        );
       },
     ),
   );
@@ -2234,7 +2293,7 @@ void _registerMath() {
       handler: (context, args, optArgs) {
         final parser = context.parser;
         final outerMode = parser.mode;
-        parser.switchMode(Mode.math);
+        parser.switchMode(ParseMode.math);
         final close = context.funcName == r'\(' ? r'\)' : r'$';
         final body = parser.parseExpression(
           breakOnInfix: false,
@@ -2243,9 +2302,9 @@ void _registerMath() {
         parser
           ..expect(close)
           ..switchMode(outerMode);
-        return StylingNode(
+        return StylingParseNode(
           mode: parser.mode,
-          style: StyleStr.text,
+          style: MathStyle.text,
           resetFont: true,
           body: body,
         );
@@ -2262,14 +2321,14 @@ void _registerMath() {
       allowedInText: true,
       allowedInMath: false,
       handler: (context, args, optArgs) {
-        throw ParseError('Mismatched ${context.funcName}');
+        throw KatexParseException('Mismatched ${context.funcName}');
       },
     ),
   );
 }
 
-RawNode _assertRaw(ParseNode node) => assertNodeType(node, 'raw');
+RawParseNode _assertRaw(ParseNode node) => assertNodeType(node, 'raw');
 
-// \url / \href arg (ArgType.url) is delivered as a RawNode carrying the URL
+// \url / \href arg (ArgType.url) is delivered as a RawParseNode carrying the URL
 // string (KaTeX uses a dedicated url node; the string is all we need here).
-RawNode _assertUrl(ParseNode node) => _assertRaw(node);
+RawParseNode _assertUrl(ParseNode node) => _assertRaw(node);

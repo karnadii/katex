@@ -87,7 +87,7 @@ class Lexer {
     }
     final match = tokenRegex.matchAsPrefix(input, pos);
     if (match == null) {
-      throw ParseError(
+      throw KatexParseException(
         "Unexpected character: '${input[pos]}'",
         loc: SourceLocation(input, pos, pos + 1, origin: this),
       );

@@ -17,8 +17,9 @@ library;
 
 import 'package:katex_layout/src/parse/parse_error.dart';
 import 'package:katex_layout/src/parse/source_location.dart';
-import 'package:katex_layout/src/symbols/symbols.dart' show Group, MathClass;
-import 'package:katex_layout/src/types.dart' show Mode;
+import 'package:katex_layout/src/symbols/symbols.dart'
+    show SymbolGroup, MathClass;
+import 'package:katex_layout/src/types.dart' show ParseMode;
 import 'package:meta/meta.dart';
 
 /// A measurement with a magnitude and a unit, mirroring KaTeX's
@@ -71,7 +72,7 @@ enum DelimiterSize {
 }
 
 /// A LaTeX display style, mirroring KaTeX's `StyleStr`.
-enum StyleStr {
+enum MathStyle {
   /// Display style (`\displaystyle`).
   display,
 
@@ -96,7 +97,7 @@ sealed class ParseNode {
   const ParseNode({required this.mode, this.loc});
 
   /// The TeX mode this node was parsed in.
-  final Mode mode;
+  final ParseMode mode;
 
   /// Source location for error reporting, or `null` if unavailable.
   final SourceLocation? loc;
@@ -111,14 +112,16 @@ abstract final class FutureParseNode extends ParseNode {
   const FutureParseNode._({required super.mode});
 }
 
-/// Returns [node] cast to `T`, or throws a [ParseError] naming the expected
+/// Returns [node] cast to `T`, or throws a [KatexParseException] naming the expected
 /// [label] and the actual node `type`. Shared by the parser/function builders
 /// in place of one hand-written `_assert*` guard per node type.
 T assertNodeType<T extends ParseNode>(ParseNode node, String label) {
   if (node is T) {
     return node;
   }
-  throw ParseError('Expected node of type $label, but got ${node.type}');
+  throw KatexParseException(
+    'Expected node of type $label, but got ${node.type}',
+  );
 }
 
 /// Marker for the symbol-token parse nodes that correspond to KaTeX symbol
@@ -137,9 +140,9 @@ abstract final class SymbolParseNode extends ParseNode {
 
 /// `atom` — a symbol with an explicit atom [family] (bin/rel/open/close/
 /// punct/inner). Mirrors KaTeX `AtomNode`.
-final class AtomNode extends SymbolParseNode {
+final class AtomParseNode extends SymbolParseNode {
   /// Creates an atom node.
-  const AtomNode({
+  const AtomParseNode({
     required super.mode,
     required super.text,
     required this.family,
@@ -147,8 +150,8 @@ final class AtomNode extends SymbolParseNode {
   });
 
   /// The atom family. KaTeX restricts this to `Atom` (bin/close/inner/open/
-  /// punct/rel); the [Group] enum is the superset and is reused here.
-  final Group family;
+  /// punct/rel); the [SymbolGroup] enum is the superset and is reused here.
+  final SymbolGroup family;
 
   @override
   String get type => 'atom';
@@ -156,9 +159,9 @@ final class AtomNode extends SymbolParseNode {
 
 /// `mathord` — an ordinary math symbol (e.g. a letter or `\alpha`).
 /// Mirrors KaTeX `MathOrdinaryNode`.
-final class MathOrdNode extends SymbolParseNode {
+final class MathOrdParseNode extends SymbolParseNode {
   /// Creates a math-ord node.
-  const MathOrdNode({required super.mode, required super.text, super.loc});
+  const MathOrdParseNode({required super.mode, required super.text, super.loc});
 
   @override
   String get type => 'mathord';
@@ -166,9 +169,9 @@ final class MathOrdNode extends SymbolParseNode {
 
 /// `textord` — an ordinary text/upright symbol (e.g. a digit or `\Gamma`).
 /// Mirrors KaTeX `TextOrdinaryNode`.
-final class TextOrdNode extends SymbolParseNode {
+final class TextOrdParseNode extends SymbolParseNode {
   /// Creates a text-ord node.
-  const TextOrdNode({required super.mode, required super.text, super.loc});
+  const TextOrdParseNode({required super.mode, required super.text, super.loc});
 
   @override
   String get type => 'textord';
@@ -176,9 +179,9 @@ final class TextOrdNode extends SymbolParseNode {
 
 /// `spacing` — a horizontal spacing command symbol (e.g. `\,`, `~`).
 /// Mirrors KaTeX `SpacingNode`.
-final class SpacingNode extends SymbolParseNode {
+final class SpacingParseNode extends SymbolParseNode {
   /// Creates a spacing node.
-  const SpacingNode({required super.mode, required super.text, super.loc});
+  const SpacingParseNode({required super.mode, required super.text, super.loc});
 
   @override
   String get type => 'spacing';
@@ -186,9 +189,13 @@ final class SpacingNode extends SymbolParseNode {
 
 /// `accent-token` — a raw combining-accent token symbol.
 /// Mirrors KaTeX `AccentTokenNode`.
-final class AccentTokenNode extends SymbolParseNode {
+final class AccentTokenParseNode extends SymbolParseNode {
   /// Creates an accent-token node.
-  const AccentTokenNode({required super.mode, required super.text, super.loc});
+  const AccentTokenParseNode({
+    required super.mode,
+    required super.text,
+    super.loc,
+  });
 
   @override
   String get type => 'accent-token';
@@ -196,9 +203,9 @@ final class AccentTokenNode extends SymbolParseNode {
 
 /// `op-token` — a raw big-operator token symbol.
 /// Mirrors KaTeX `OperatorTokenNode`.
-final class OpTokenNode extends SymbolParseNode {
+final class OpTokenParseNode extends SymbolParseNode {
   /// Creates an op-token node.
-  const OpTokenNode({required super.mode, required super.text, super.loc});
+  const OpTokenParseNode({required super.mode, required super.text, super.loc});
 
   @override
   String get type => 'op-token';
@@ -209,9 +216,9 @@ final class OpTokenNode extends SymbolParseNode {
 // ===========================================================================
 
 /// `ordgroup` — an ordinary group `{...}`. Mirrors KaTeX `OrdinaryGroupNode`.
-final class OrdGroupNode extends ParseNode {
+final class OrdGroupParseNode extends ParseNode {
   /// Creates an ordgroup node.
-  const OrdGroupNode({
+  const OrdGroupParseNode({
     required super.mode,
     required this.body,
     super.loc,
@@ -231,9 +238,9 @@ final class OrdGroupNode extends ParseNode {
 
 /// `supsub` — a base with a superscript and/or subscript.
 /// Mirrors KaTeX `SupSubNode`. At least one of [sup]/[sub] is non-null.
-final class SupSubNode extends ParseNode {
+final class SupSubParseNode extends ParseNode {
   /// Creates a supsub node.
-  const SupSubNode({
+  const SupSubParseNode({
     required super.mode,
     required this.base,
     super.loc,
@@ -256,9 +263,9 @@ final class SupSubNode extends ParseNode {
 
 /// `genfrac` — a generalized fraction (`\frac`, `\dfrac`, `\tfrac`, `\binom`,
 /// `\atop`, …). Mirrors KaTeX `GeneralizedFractionNode`.
-final class GenfracNode extends ParseNode {
+final class GenfracParseNode extends ParseNode {
   /// Creates a genfrac node.
-  const GenfracNode({
+  const GenfracParseNode({
     required super.mode,
     required this.numer,
     required this.denom,
@@ -297,9 +304,9 @@ final class GenfracNode extends ParseNode {
 
 /// `sqrt` — a radical, optionally with an [index] (`\sqrt[3]{x}`).
 /// Mirrors KaTeX `SqrtNode`.
-final class SqrtNode extends ParseNode {
+final class SqrtParseNode extends ParseNode {
   /// Creates a sqrt node.
-  const SqrtNode({
+  const SqrtParseNode({
     required super.mode,
     required this.body,
     super.loc,
@@ -319,9 +326,9 @@ final class SqrtNode extends ParseNode {
 /// `op` — a big operator (`\sum`, `\int`, `\prod`, …).
 /// Mirrors KaTeX `OperatorNode`. Either [symbol] is true with a [name], or it
 /// is false with a [body] (or a [name] for named operators).
-final class OpNode extends ParseNode {
+final class OpParseNode extends ParseNode {
   /// Creates an op node.
-  const OpNode({
+  const OpParseNode({
     required super.mode,
     required this.limits,
     required this.parentIsSupSub,
@@ -356,8 +363,8 @@ final class OpNode extends ParseNode {
   final bool? suppressBaseShift;
 
   /// Returns a copy of this node with the given fields replaced.
-  OpNode copyWith({
-    Mode? mode,
+  OpParseNode copyWith({
+    ParseMode? mode,
     bool? limits,
     bool? parentIsSupSub,
     bool? symbol,
@@ -366,7 +373,7 @@ final class OpNode extends ParseNode {
     List<ParseNode>? body,
     bool? alwaysHandleSupSub,
     bool? suppressBaseShift,
-  }) => OpNode(
+  }) => OpParseNode(
     mode: mode ?? this.mode,
     limits: limits ?? this.limits,
     parentIsSupSub: parentIsSupSub ?? this.parentIsSupSub,
@@ -383,9 +390,9 @@ final class OpNode extends ParseNode {
 }
 
 /// `operatorname` — `\operatorname{...}`. Mirrors KaTeX `OperatorNameNode`.
-final class OperatorNameNode extends ParseNode {
+final class OperatorNameParseNode extends ParseNode {
   /// Creates an operatorname node.
-  const OperatorNameNode({
+  const OperatorNameParseNode({
     required super.mode,
     required this.body,
     required this.alwaysHandleSupSub,
@@ -407,14 +414,14 @@ final class OperatorNameNode extends ParseNode {
   final bool parentIsSupSub;
 
   /// Returns a copy of this node with the given fields replaced.
-  OperatorNameNode copyWith({
-    Mode? mode,
+  OperatorNameParseNode copyWith({
+    ParseMode? mode,
     List<ParseNode>? body,
     bool? alwaysHandleSupSub,
     bool? limits,
     bool? parentIsSupSub,
     SourceLocation? loc,
-  }) => OperatorNameNode(
+  }) => OperatorNameParseNode(
     mode: mode ?? this.mode,
     body: body ?? this.body,
     alwaysHandleSupSub: alwaysHandleSupSub ?? this.alwaysHandleSupSub,
@@ -429,9 +436,9 @@ final class OperatorNameNode extends ParseNode {
 
 /// `leftright` — a `\left ... \right` delimiter group.
 /// Mirrors KaTeX `LeftRightNode`.
-final class LeftRightNode extends ParseNode {
+final class LeftRightParseNode extends ParseNode {
   /// Creates a leftright node.
-  const LeftRightNode({
+  const LeftRightParseNode({
     required super.mode,
     required this.body,
     required this.left,
@@ -458,9 +465,9 @@ final class LeftRightNode extends ParseNode {
 
 /// `delimsizing` — a manually-sized delimiter (`\bigl`, `\Big`, …).
 /// Mirrors KaTeX `DelimiterSizingNode`.
-final class DelimsizingNode extends ParseNode {
+final class DelimsizingParseNode extends ParseNode {
   /// Creates a delimsizing node.
-  const DelimsizingNode({
+  const DelimsizingParseNode({
     required super.mode,
     required this.size,
     required this.mclass,
@@ -487,8 +494,8 @@ final class DelimsizingNode extends ParseNode {
 // ===========================================================================
 
 /// Shared base for the two accent node types.
-abstract final class AccentBaseNode extends ParseNode {
-  const AccentBaseNode({
+abstract final class AccentBaseParseNode extends ParseNode {
+  const AccentBaseParseNode({
     required super.mode,
     required this.label,
     required this.base,
@@ -512,9 +519,9 @@ abstract final class AccentBaseNode extends ParseNode {
 
 /// `accent` — an over-accent (`\hat`, `\bar`, `\vec`, `\tilde`, `\overline`
 /// via the accent machinery). Mirrors KaTeX `AccentNode`.
-final class AccentNode extends AccentBaseNode {
+final class AccentParseNode extends AccentBaseParseNode {
   /// Creates an accent node.
-  const AccentNode({
+  const AccentParseNode({
     required super.mode,
     required super.label,
     required super.base,
@@ -529,9 +536,9 @@ final class AccentNode extends AccentBaseNode {
 
 /// `accentUnder` — an under-accent (e.g. `\underline` family).
 /// Mirrors KaTeX `AccentUnderNode`.
-final class AccentUnderNode extends AccentBaseNode {
+final class AccentUnderParseNode extends AccentBaseParseNode {
   /// Creates an accentUnder node.
-  const AccentUnderNode({
+  const AccentUnderParseNode({
     required super.mode,
     required super.label,
     required super.base,
@@ -545,9 +552,9 @@ final class AccentUnderNode extends AccentBaseNode {
 }
 
 /// `overline` — `\overline{...}`. Mirrors KaTeX `OverlineNode`.
-final class OverlineNode extends ParseNode {
+final class OverlineParseNode extends ParseNode {
   /// Creates an overline node.
-  const OverlineNode({required super.mode, required this.body, super.loc});
+  const OverlineParseNode({required super.mode, required this.body, super.loc});
 
   /// The overlined expression.
   final ParseNode body;
@@ -557,9 +564,13 @@ final class OverlineNode extends ParseNode {
 }
 
 /// `underline` — `\underline{...}`. Mirrors KaTeX `UnderlineNode`.
-final class UnderlineNode extends ParseNode {
+final class UnderlineParseNode extends ParseNode {
   /// Creates an underline node.
-  const UnderlineNode({required super.mode, required this.body, super.loc});
+  const UnderlineParseNode({
+    required super.mode,
+    required this.body,
+    super.loc,
+  });
 
   /// The underlined expression.
   final ParseNode body;
@@ -573,9 +584,9 @@ final class UnderlineNode extends ParseNode {
 // ===========================================================================
 
 /// `text` — `\text{...}` and friends. Mirrors KaTeX `TextNode`.
-final class TextNode extends ParseNode {
+final class TextParseNode extends ParseNode {
   /// Creates a text node.
-  const TextNode({
+  const TextParseNode({
     required super.mode,
     required this.body,
     super.loc,
@@ -594,9 +605,9 @@ final class TextNode extends ParseNode {
 
 /// `font` — a math font command (`\mathbf`, `\mathrm`, `\mathbb`, …).
 /// Mirrors KaTeX `FontNode`.
-final class FontNode extends ParseNode {
+final class FontParseNode extends ParseNode {
   /// Creates a font node.
-  const FontNode({
+  const FontParseNode({
     required super.mode,
     required this.font,
     required this.body,
@@ -614,9 +625,9 @@ final class FontNode extends ParseNode {
 }
 
 /// `color` — `\color`/`\textcolor`. Mirrors KaTeX `ColorNode`.
-final class ColorNode extends ParseNode {
+final class ColorParseNode extends ParseNode {
   /// Creates a color node.
-  const ColorNode({
+  const ColorParseNode({
     required super.mode,
     required this.color,
     required this.body,
@@ -634,9 +645,13 @@ final class ColorNode extends ParseNode {
 }
 
 /// `color-token` — a raw color argument token. Mirrors KaTeX `ColorTokenNode`.
-final class ColorTokenNode extends ParseNode {
+final class ColorTokenParseNode extends ParseNode {
   /// Creates a color-token node.
-  const ColorTokenNode({required super.mode, required this.color, super.loc});
+  const ColorTokenParseNode({
+    required super.mode,
+    required this.color,
+    super.loc,
+  });
 
   /// The CSS color string.
   final String color;
@@ -647,9 +662,9 @@ final class ColorTokenNode extends ParseNode {
 
 /// `sizing` — a size command (`\Large`, `\small`, …).
 /// Mirrors KaTeX `SizingNode`.
-final class SizingNode extends ParseNode {
+final class SizingParseNode extends ParseNode {
   /// Creates a sizing node.
-  const SizingNode({
+  const SizingParseNode({
     required super.mode,
     required this.size,
     required this.body,
@@ -668,9 +683,9 @@ final class SizingNode extends ParseNode {
 
 /// `styling` — a style command (`\displaystyle`, `\scriptstyle`, …).
 /// Mirrors KaTeX `StylingNode`.
-final class StylingNode extends ParseNode {
+final class StylingParseNode extends ParseNode {
   /// Creates a styling node.
-  const StylingNode({
+  const StylingParseNode({
     required super.mode,
     required this.style,
     required this.body,
@@ -679,7 +694,7 @@ final class StylingNode extends ParseNode {
   });
 
   /// The target style.
-  final StyleStr style;
+  final MathStyle style;
 
   /// The restyled expression.
   final List<ParseNode> body;
@@ -696,31 +711,77 @@ final class StylingNode extends ParseNode {
 // ===========================================================================
 
 /// How columns are separated/aligned in an array, mirroring KaTeX's
-/// `ColSeparationType` (`align`, `alignat`, `gather`, `small`, `CD`).
+/// `ColumnSeparationType` (`align`, `alignat`, `gather`, `small`, `CD`).
 @immutable
-final class ColSeparationType {
-  const ColSeparationType._(this.name);
+final class ColumnSeparationType {
+  const ColumnSeparationType._(this.name);
 
   /// `align`/`aligned` separation.
-  static const align = ColSeparationType._('align');
+  static const align = ColumnSeparationType._('align');
 
   /// `alignat`/`alignedat` separation.
-  static const alignat = ColSeparationType._('alignat');
+  static const alignat = ColumnSeparationType._('alignat');
 
   /// `gather`/`gathered` separation.
-  static const gather = ColSeparationType._('gather');
+  static const gather = ColumnSeparationType._('gather');
 
   /// Small (e.g. `smallmatrix`) separation.
-  static const small = ColSeparationType._('small');
+  static const small = ColumnSeparationType._('small');
 
   /// Commutative-diagram (`CD`) separation.
-  static const cd = ColSeparationType._('cd');
+  static const cd = ColumnSeparationType._('cd');
 
   /// The name of this value, for debugging.
   final String name;
 
   @override
-  String toString() => 'ColSeparationType.$name';
+  String toString() => 'ColumnSeparationType.$name';
+}
+
+/// How the cells of an array column are aligned.
+enum ColumnAlignment {
+  /// To the left.
+  left('l'),
+
+  /// Centred.
+  center('c'),
+
+  /// To the right.
+  right('r');
+
+  const ColumnAlignment(this.letter);
+
+  /// The letter for it in a column specification such as `{l|c|r}`.
+  final String letter;
+
+  /// The alignment for [letter], or `null` if it stands for none.
+  static ColumnAlignment? fromLetter(String letter) => switch (letter) {
+    'l' => left,
+    'c' => center,
+    'r' => right,
+    _ => null,
+  };
+}
+
+/// The tag of an array row: an equation number, a `\tag{…}` or nothing.
+@immutable
+final class ArrayRowTag {
+  const ArrayRowTag._({required this.isNumbered}) : content = null;
+
+  /// The tag written with `\tag{…}`, laid out from [content].
+  const ArrayRowTag.explicit(List<ParseNode> this.content) : isNumbered = false;
+
+  /// No tag, as after `\nonumber`.
+  static const none = ArrayRowTag._(isNumbered: false);
+
+  /// The next automatic equation number.
+  static const numbered = ArrayRowTag._(isNumbered: true);
+
+  /// Whether the row gets the next automatic equation number.
+  final bool isNumbered;
+
+  /// The content of `\tag{…}`, or `null` if the row has none.
+  final List<ParseNode>? content;
 }
 
 /// A column alignment specification in an array's column descriptor.
@@ -738,14 +799,14 @@ final class AlignSpec {
       postgap = null;
 
   /// Creates an aligned-column spec (`type: "align"` in KaTeX).
-  const AlignSpec.align(String this.align, {this.pregap, this.postgap})
+  const AlignSpec.align(ColumnAlignment this.align, {this.pregap, this.postgap})
     : separator = null;
 
   /// The separator text, non-null iff this is a separator spec.
   final String? separator;
 
-  /// The column alignment (`l`/`c`/`r`), non-null iff this is an align spec.
-  final String? align;
+  /// The column alignment, non-null iff this is an align spec.
+  final ColumnAlignment? align;
 
   /// Optional space before the column.
   final double? pregap;
@@ -759,9 +820,9 @@ final class AlignSpec {
 
 /// `array` — a tabular environment (`matrix`, `pmatrix`, `bmatrix`,
 /// `aligned`, `cases`, …). Mirrors KaTeX `ArrayNode`.
-final class ArrayNode extends ParseNode {
+final class ArrayParseNode extends ParseNode {
   /// Creates an array node.
-  const ArrayNode({
+  const ArrayParseNode({
     required super.mode,
     required this.body,
     required this.rowGaps,
@@ -789,7 +850,7 @@ final class ArrayNode extends ParseNode {
   final double arraystretch;
 
   /// How columns are separated, or `null`.
-  final ColSeparationType? colSeparationType;
+  final ColumnSeparationType? colSeparationType;
 
   /// Whether to add horizontal skips before/after the array, or `null`.
   final bool? hskipBeforeAndAfter;
@@ -800,29 +861,27 @@ final class ArrayNode extends ParseNode {
   /// The column descriptors, or `null`.
   final List<AlignSpec>? cols;
 
-  /// Per-row tags: `true`/`false` for auto-numbering or an explicit tag
-  /// expression (`List<ParseNode>`); `null` if untagged. Elements are either a
-  /// [bool] or a `List<ParseNode>`.
-  final List<Object>? tags;
+  /// The tag of each row, or `null` if the environment has no tags.
+  final List<ArrayRowTag>? tags;
 
   /// Whether equation numbers go on the left (`leqno`), or `null`.
   final bool? leqno;
 
   /// Returns a copy of this node with the given fields replaced.
-  ArrayNode copyWith({
-    Mode? mode,
+  ArrayParseNode copyWith({
+    ParseMode? mode,
     List<List<ParseNode>>? body,
     List<Measurement?>? rowGaps,
     List<List<bool>>? hLinesBeforeRow,
     double? arraystretch,
     SourceLocation? loc,
-    ColSeparationType? colSeparationType,
+    ColumnSeparationType? colSeparationType,
     bool? hskipBeforeAndAfter,
     bool? addJot,
     List<AlignSpec>? cols,
-    List<Object>? tags,
+    List<ArrayRowTag>? tags,
     bool? leqno,
-  }) => ArrayNode(
+  }) => ArrayParseNode(
     mode: mode ?? this.mode,
     body: body ?? this.body,
     rowGaps: rowGaps ?? this.rowGaps,
@@ -888,9 +947,9 @@ final class RuleParseNode extends ParseNode {
 
 /// `phantom` — `\phantom{...}` (reserves space, draws nothing).
 /// Mirrors KaTeX `PhantomNode`.
-final class PhantomNode extends ParseNode {
+final class PhantomParseNode extends ParseNode {
   /// Creates a phantom node.
-  const PhantomNode({required super.mode, required this.body, super.loc});
+  const PhantomParseNode({required super.mode, required this.body, super.loc});
 
   /// The phantom body.
   final List<ParseNode> body;
@@ -901,9 +960,9 @@ final class PhantomNode extends ParseNode {
 
 /// `vphantom` — `\vphantom{...}` (reserves height/depth, zero width, no ink).
 /// Mirrors KaTeX `VPhantomNode`.
-final class VphantomNode extends ParseNode {
+final class VphantomParseNode extends ParseNode {
   /// Creates a vphantom node.
-  const VphantomNode({required super.mode, required this.body, super.loc});
+  const VphantomParseNode({required super.mode, required this.body, super.loc});
 
   /// The phantom body.
   final ParseNode body;
@@ -914,9 +973,9 @@ final class VphantomNode extends ParseNode {
 
 /// `mclass` — explicit math-class wrapper (`\mathbin`, `\mathrel`, …).
 /// Mirrors KaTeX `MathClassNode`.
-final class MclassNode extends ParseNode {
+final class MclassParseNode extends ParseNode {
   /// Creates an mclass node.
-  const MclassNode({
+  const MclassParseNode({
     required super.mode,
     required this.mclass,
     required this.body,
@@ -939,9 +998,9 @@ final class MclassNode extends ParseNode {
 
 /// `htmlmathml` — a node carrying separate HTML and MathML renderings.
 /// Mirrors KaTeX `HtmlMathmlNode`.
-final class HtmlMathmlNode extends ParseNode {
+final class HtmlMathmlParseNode extends ParseNode {
   /// Creates an htmlmathml node.
-  const HtmlMathmlNode({
+  const HtmlMathmlParseNode({
     required super.mode,
     required this.html,
     required this.mathml,
@@ -959,9 +1018,9 @@ final class HtmlMathmlNode extends ParseNode {
 }
 
 /// `raw` — a raw string argument token. Mirrors KaTeX `RawNode`.
-final class RawNode extends ParseNode {
+final class RawParseNode extends ParseNode {
   /// Creates a raw node.
-  const RawNode({required super.mode, required this.string, super.loc});
+  const RawParseNode({required super.mode, required this.string, super.loc});
 
   /// The raw string.
   final String string;
@@ -972,9 +1031,9 @@ final class RawNode extends ParseNode {
 
 /// `size` — a size argument token (`{number, unit}` plus a blank flag).
 /// Mirrors KaTeX `SizeNode`.
-final class SizeNode extends ParseNode {
+final class SizeParseNode extends ParseNode {
   /// Creates a size node.
-  const SizeNode({
+  const SizeParseNode({
     required super.mode,
     required this.value,
     required this.isBlank,
@@ -992,9 +1051,9 @@ final class SizeNode extends ParseNode {
 }
 
 /// `ordgroup`-less `internal` placeholder node. Mirrors KaTeX `InternalNode`.
-final class InternalNode extends ParseNode {
+final class InternalParseNode extends ParseNode {
   /// Creates an internal node.
-  const InternalNode({required super.mode, super.loc});
+  const InternalParseNode({required super.mode, super.loc});
 
   @override
   String get type => 'internal';
@@ -1011,11 +1070,11 @@ final class InternalNode extends ParseNode {
 // ===========================================================================
 
 /// `infix` — a transient infix operator (`\over`, `\atop`, `\above`, …) that
-/// `handleInfixNodes` rewrites into a [GenfracNode]. Mirrors KaTeX
-/// `InfixNode`. Never escapes parsing.
-final class InfixNode extends ParseNode {
+/// `handleInfixNodes` rewrites into a [GenfracParseNode]. Mirrors KaTeX
+/// `InfixParseNode`. Never escapes parsing.
+final class InfixParseNode extends ParseNode {
   /// Creates an infix node.
-  const InfixNode({
+  const InfixParseNode({
     required super.mode,
     required this.replaceWith,
     super.loc,
@@ -1039,9 +1098,9 @@ final class InfixNode extends ParseNode {
 /// `cr` — a transient row/line break (`\\`). Mirrors KaTeX `CarriageReturnNode`.
 /// Within arrays the Parser breaks on `\\` and never builds this; it exists so
 /// a stray top-level `\\` can be represented.
-final class CrNode extends ParseNode {
+final class CrParseNode extends ParseNode {
   /// Creates a cr node.
-  const CrNode({
+  const CrParseNode({
     required super.mode,
     required this.newLine,
     super.loc,
@@ -1060,9 +1119,9 @@ final class CrNode extends ParseNode {
 
 /// `leftright-right` — the transient result of parsing a `\right`. Mirrors
 /// KaTeX `LeftRightRightNode`. Consumed immediately by the `\left` handler.
-final class LeftRightRightNode extends ParseNode {
+final class LeftRightRightParseNode extends ParseNode {
   /// Creates a leftright-right node.
-  const LeftRightRightNode({
+  const LeftRightRightParseNode({
     required super.mode,
     required this.delim,
     super.loc,
@@ -1080,9 +1139,9 @@ final class LeftRightRightNode extends ParseNode {
 }
 
 /// `middle` — a transient `\middle` delimiter. Mirrors KaTeX `MiddleNode`.
-final class MiddleNode extends ParseNode {
+final class MiddleParseNode extends ParseNode {
   /// Creates a middle node.
-  const MiddleNode({required super.mode, required this.delim, super.loc});
+  const MiddleParseNode({required super.mode, required this.delim, super.loc});
 
   /// The delimiter string.
   final String delim;
@@ -1093,10 +1152,14 @@ final class MiddleNode extends ParseNode {
 
 /// `environment` — the transient result of parsing a bare `\end{name}`.
 /// Mirrors KaTeX `EnvironmentNode`. The `\begin` handler returns the actual
-/// environment node (e.g. an [ArrayNode]); this only carries the closing name.
-final class EnvironmentNode extends ParseNode {
+/// environment node (e.g. an [ArrayParseNode]); this only carries the closing name.
+final class EnvironmentParseNode extends ParseNode {
   /// Creates an environment node.
-  const EnvironmentNode({required super.mode, required this.name, super.loc});
+  const EnvironmentParseNode({
+    required super.mode,
+    required this.name,
+    super.loc,
+  });
 
   /// The environment name from `\end{name}`.
   final String name;
@@ -1107,9 +1170,9 @@ final class EnvironmentNode extends ParseNode {
 
 /// `mathchoice` — `\mathchoice{D}{T}{S}{SS}` (picks a body by current style).
 /// Mirrors KaTeX `MathChoiceNode`.
-final class MathChoiceNode extends ParseNode {
+final class MathChoiceParseNode extends ParseNode {
   /// Creates a mathchoice node.
-  const MathChoiceNode({
+  const MathChoiceParseNode({
     required super.mode,
     required this.display,
     required this.text,
@@ -1136,10 +1199,10 @@ final class MathChoiceNode extends ParseNode {
 
 /// `htmlmathml` is defined above. `html` — `\htmlClass`/`\htmlId`/`\htmlStyle`/
 /// `\htmlData` (attributes are visually no-ops in our backend). Mirrors KaTeX
-/// `HtmlNode`.
-final class HtmlNode extends ParseNode {
+/// `HtmlParseNode`.
+final class HtmlParseNode extends ParseNode {
   /// Creates an html node.
-  const HtmlNode({
+  const HtmlParseNode({
     required super.mode,
     required this.attributes,
     required this.body,
@@ -1159,9 +1222,9 @@ final class HtmlNode extends ParseNode {
 
 /// `href` — `\href{url}{body}` / `\url{url}`. Mirrors KaTeX `HrefNode`. The
 /// link is a visual no-op in our backend; the URL is kept on the node.
-final class HrefNode extends ParseNode {
+final class HrefParseNode extends ParseNode {
   /// Creates an href node.
-  const HrefNode({
+  const HrefParseNode({
     required super.mode,
     required this.href,
     required this.body,
@@ -1179,10 +1242,10 @@ final class HrefNode extends ParseNode {
 }
 
 /// `smash` — `\smash[tb]{body}` (zeroes height and/or depth). Mirrors KaTeX
-/// `SmashNode`.
-final class SmashNode extends ParseNode {
+/// `SmashParseNode`.
+final class SmashParseNode extends ParseNode {
   /// Creates a smash node.
-  const SmashNode({
+  const SmashParseNode({
     required super.mode,
     required this.body,
     required this.smashHeight,
@@ -1203,19 +1266,31 @@ final class SmashNode extends ParseNode {
   String get type => 'smash';
 }
 
+/// Which way the content of a [LapParseNode] sticks out of its zero width.
+enum LapAlignment {
+  /// To the left (`\llap`).
+  left,
+
+  /// To both sides (`\clap`).
+  center,
+
+  /// To the right (`\rlap`).
+  right,
+}
+
 /// `lap` — `\mathllap`/`\mathrlap`/`\mathclap` (zero-width overlaps). Mirrors
-/// KaTeX `LapNode`. [alignment] is one of `llap`/`rlap`/`clap`.
-final class LapNode extends ParseNode {
+/// KaTeX `LapNode`.
+final class LapParseNode extends ParseNode {
   /// Creates a lap node.
-  const LapNode({
+  const LapParseNode({
     required super.mode,
     required this.alignment,
     required this.body,
     super.loc,
   });
 
-  /// The lap alignment (`llap`, `rlap`, or `clap`).
-  final String alignment;
+  /// Which way the body sticks out.
+  final LapAlignment alignment;
 
   /// The body.
   final ParseNode body;
@@ -1225,10 +1300,10 @@ final class LapNode extends ParseNode {
 }
 
 /// `horizBrace` — `\overbrace`/`\underbrace` (stretchy brace). Mirrors KaTeX
-/// `HorizBraceNode`.
-final class HorizBraceNode extends ParseNode {
+/// `HorizBraceParseNode`.
+final class HorizBraceParseNode extends ParseNode {
   /// Creates a horizBrace node.
-  const HorizBraceNode({
+  const HorizBraceParseNode({
     required super.mode,
     required this.label,
     required this.isOver,
@@ -1250,10 +1325,10 @@ final class HorizBraceNode extends ParseNode {
 }
 
 /// `xArrow` — extensible arrows (`\xrightarrow` & friends). Mirrors KaTeX
-/// `XArrowNode`.
-final class XArrowNode extends ParseNode {
+/// `XArrowParseNode`.
+final class XArrowParseNode extends ParseNode {
   /// Creates an xArrow node.
-  const XArrowNode({
+  const XArrowParseNode({
     required super.mode,
     required this.label,
     required this.body,
@@ -1275,9 +1350,9 @@ final class XArrowNode extends ParseNode {
 }
 
 /// `raisebox` — `\raisebox{dy}{body}`. Mirrors KaTeX `RaiseBoxNode`.
-final class RaiseBoxNode extends ParseNode {
+final class RaiseBoxParseNode extends ParseNode {
   /// Creates a raisebox node.
-  const RaiseBoxNode({
+  const RaiseBoxParseNode({
     required super.mode,
     required this.dy,
     required this.body,
@@ -1296,9 +1371,9 @@ final class RaiseBoxNode extends ParseNode {
 
 /// `vcenter` — `\vcenter{body}` (centers on the math axis). Mirrors KaTeX
 /// `VCenterNode`.
-final class VcenterNode extends ParseNode {
+final class VcenterParseNode extends ParseNode {
   /// Creates a vcenter node.
-  const VcenterNode({required super.mode, required this.body, super.loc});
+  const VcenterParseNode({required super.mode, required this.body, super.loc});
 
   /// The body.
   final ParseNode body;
@@ -1318,9 +1393,9 @@ enum CdLabelSide {
 
 /// `cdlabel` — a label beside a vertical `{CD}` arrow (internal `\cdleft` /
 /// `\cdright`). Mirrors KaTeX `CDLabelNode`.
-final class CdLabelNode extends ParseNode {
+final class CdLabelParseNode extends ParseNode {
   /// Creates a CD label node.
-  const CdLabelNode({
+  const CdLabelParseNode({
     required super.mode,
     required this.side,
     required this.label,
@@ -1339,9 +1414,13 @@ final class CdLabelNode extends ParseNode {
 
 /// `cdlabelparent` — wraps a vertical `{CD}` arrow with its labels (internal
 /// `\cdparent`). Mirrors KaTeX `CDLabelParentNode`.
-final class CdParentNode extends ParseNode {
+final class CdParentParseNode extends ParseNode {
   /// Creates a CD parent node.
-  const CdParentNode({required super.mode, required this.fragment, super.loc});
+  const CdParentParseNode({
+    required super.mode,
+    required this.fragment,
+    super.loc,
+  });
 
   /// The wrapped arrow group.
   final ParseNode fragment;
@@ -1351,10 +1430,10 @@ final class CdParentNode extends ParseNode {
 }
 
 /// `tag` — a top-level `\tag{…}` wrapping its formula. Mirrors KaTeX
-/// `TagNode` (produced by `parseTree`, not by any function).
-final class TagNode extends ParseNode {
+/// `TagParseNode` (produced by `parseTree`, not by any function).
+final class TagParseNode extends ParseNode {
   /// Creates a tag node.
-  const TagNode({
+  const TagParseNode({
     required super.mode,
     required this.body,
     required this.tag,
@@ -1372,9 +1451,9 @@ final class TagNode extends ParseNode {
 }
 
 /// `pmb` — `\pmb{body}` (poor-man's bold). Mirrors KaTeX `PmbNode`.
-final class PmbNode extends ParseNode {
+final class PmbParseNode extends ParseNode {
   /// Creates a pmb node.
-  const PmbNode({
+  const PmbParseNode({
     required super.mode,
     required this.mclass,
     required this.body,
@@ -1393,9 +1472,9 @@ final class PmbNode extends ParseNode {
 
 /// `hbox` — `\hbox{...}` (prevents a soft line break; renders its body).
 /// Mirrors KaTeX `HboxNode`.
-final class HboxNode extends ParseNode {
+final class HboxParseNode extends ParseNode {
   /// Creates an hbox node.
-  const HboxNode({required super.mode, required this.body, super.loc});
+  const HboxParseNode({required super.mode, required this.body, super.loc});
 
   /// The wrapped expression.
   final List<ParseNode> body;
@@ -1437,7 +1516,7 @@ final class EncloseParseNode extends ParseNode {
 }
 
 /// `includegraphics` — `\includegraphics[opts]{path}`. Mirrors KaTeX
-/// `IncludegraphicsNode`. Sizes are [Measurement]s resolved at build time.
+/// `IncludegraphicsParseNode`. Sizes are [Measurement]s resolved at build time.
 final class IncludegraphicsParseNode extends ParseNode {
   /// Creates an includegraphics node.
   const IncludegraphicsParseNode({
@@ -1470,9 +1549,9 @@ final class IncludegraphicsParseNode extends ParseNode {
 }
 
 /// `verb` — `\verb|...|` literal monospace text. Mirrors KaTeX `VerbNode`.
-final class VerbNode extends ParseNode {
+final class VerbParseNode extends ParseNode {
   /// Creates a verb node.
-  const VerbNode({
+  const VerbParseNode({
     required super.mode,
     required this.body,
     required this.star,

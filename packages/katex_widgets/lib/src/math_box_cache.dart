@@ -34,7 +34,7 @@ final class MathBoxCache {
   ///
   /// Invalid input is treated as in `renderToBox`: with
   /// [KatexOptions.throwOnError], which is the default, it throws a
-  /// [ParseError], and without it the result shows the source in red.
+  /// [KatexParseException], and without it the result shows the source in red.
   ///
   /// Text in scripts the KaTeX fonts lack is measured with the fonts Flutter
   /// paints it in, [fontFamilyFallback] first. Set
@@ -84,7 +84,7 @@ final class MathBoxCache {
     try {
       final nodes = parseToNodes(tex, options: options);
       return (box: renderNodesToBox(nodes, options: options), error: null);
-    } on ParseError catch (error) {
+    } on KatexParseException catch (error) {
       if (options.throwOnError) rethrow;
       return (box: renderToBox(tex, options: options), error: error);
     }
@@ -93,7 +93,7 @@ final class MathBoxCache {
 
 /// What the widgets need from [MathBoxCache] beyond its API. Not exported.
 extension MathBoxCacheInternals on MathBoxCache {
-  /// [MathBoxCache.resolve], but throws the [ParseError] of a [tex] that cannot
+  /// [MathBoxCache.resolve], but throws the [KatexParseException] of a [tex] that cannot
   /// be parsed whatever the [options] say, for a caller that shows it itself.
   BoxNode resolveOrThrow(
     String tex, {
@@ -107,7 +107,7 @@ extension MathBoxCacheInternals on MathBoxCache {
 }
 
 /// A layout, and the reason if it only shows the source of a formula.
-typedef _Entry = ({BoxNode box, ParseError? error});
+typedef _Entry = ({BoxNode box, KatexParseException? error});
 
 @immutable
 class _Key {

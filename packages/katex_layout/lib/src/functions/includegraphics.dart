@@ -32,12 +32,12 @@ Measurement _sizeData(String str) {
     r'([-+]?) *(\d+(?:\.\d*)?|\.\d+) *([a-z]{2})',
   ).firstMatch(str);
   if (match == null) {
-    throw ParseError("Invalid size: '$str' in \\includegraphics");
+    throw KatexParseException("Invalid size: '$str' in \\includegraphics");
   }
   final number = double.parse('${match.group(1)}${match.group(2)}');
   final unit = match.group(3)!;
   if (!_validUnits.contains(unit)) {
-    throw ParseError("Invalid unit: '$unit' in \\includegraphics.");
+    throw KatexParseException("Invalid unit: '$unit' in \\includegraphics.");
   }
   return Measurement(number, unit);
 }
@@ -60,7 +60,10 @@ void registerIncludegraphics() {
 
         final optArg = optArgs[0];
         if (optArg != null) {
-          final attributeStr = assertNodeType<RawNode>(optArg, 'raw').string;
+          final attributeStr = assertNodeType<RawParseNode>(
+            optArg,
+            'raw',
+          ).string;
           // Parser doesn't split key/value pairs; we get a raw string.
           for (final attribute in attributeStr.split(',')) {
             final keyVal = attribute.split('=');
@@ -76,7 +79,7 @@ void registerIncludegraphics() {
                 case 'totalheight':
                   totalheight = _sizeData(str);
                 default:
-                  throw ParseError(
+                  throw KatexParseException(
                     "Invalid key: '${keyVal[0]}' in \\includegraphics.",
                   );
               }
@@ -84,8 +87,8 @@ void registerIncludegraphics() {
           }
         }
 
-        // ArgType.url delivers a RawNode carrying the URL string.
-        final src = assertNodeType<RawNode>(args[0], 'raw').string;
+        // ArgType.url delivers a RawParseNode carrying the URL string.
+        final src = assertNodeType<RawParseNode>(args[0], 'raw').string;
 
         if (alt == '') {
           // No alt given. Use the file name, stripped of path and extension.

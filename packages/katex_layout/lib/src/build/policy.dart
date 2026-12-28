@@ -22,7 +22,7 @@ final class KatexStrict {
   /// Accept the input and print a warning.
   static const KatexStrict warn = KatexStrict._('warn');
 
-  /// Reject the input with a `ParseError`.
+  /// Reject the input with a `KatexParseException`.
   static const KatexStrict error = KatexStrict._('error');
 
   final String _name;

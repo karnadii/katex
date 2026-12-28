@@ -20,7 +20,7 @@ export 'package:katex_layout/katex_layout.dart'
         KatexStrictDetails,
         KatexTrust,
         KatexTrustRequest,
-        ParseError,
+        KatexParseException,
         SourceLocation,
         TextRunMeasurer,
         TextRunMetrics,
@@ -31,6 +31,5 @@ export 'src/math_box_cache.dart' show MathBoxCache;
 export 'src/math_error.dart' show MathErrorBuilder, MathErrorDetails;
 export 'src/math_span.dart' show mathSpan;
 export 'src/math_widget.dart' show Math;
-export 'src/render/box_painter.dart'
-    show KatexBoxPainter, MathAnimationMode, kInkOverflowPadEm;
+export 'src/render/box_painter.dart' show KatexBoxPainter, MathAnimationMode;
 export 'src/render/text_run_painter.dart' show flutterTextRunMeasurer;

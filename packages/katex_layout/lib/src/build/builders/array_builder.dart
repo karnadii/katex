@@ -19,7 +19,7 @@ import 'package:katex_layout/src/symbols/symbols.dart';
 /// Registers the array builder into [registry].
 void registerArrayBuilder(Map<String, GroupBuilder> registry) {
   registry['array'] = (node, options) =>
-      _buildArray(node as ArrayNode, options);
+      _buildArray(node as ArrayParseNode, options);
 }
 
 class _Outrow {
@@ -38,7 +38,7 @@ class _HLine {
   final bool isDashed;
 }
 
-BoxNode _buildArray(ArrayNode group, Options options) {
+BoxNode _buildArray(ArrayParseNode group, Options options) {
   final nr = group.body.length;
   final hLinesBeforeRow = group.hLinesBeforeRow;
   var nc = 0;
@@ -52,14 +52,14 @@ BoxNode _buildArray(ArrayNode group, Options options) {
 
   final pt = 1 / options.fontMetrics().ptPerEm;
   var arraycolsep = 5 * pt;
-  if (group.colSeparationType == ColSeparationType.small) {
+  if (group.colSeparationType == ColumnSeparationType.small) {
     final localMultiplier = options.havingStyle(Style.SCRIPT).sizeMultiplier;
     arraycolsep = 0.2778 * (localMultiplier / options.sizeMultiplier);
   }
 
   // CD rows are spaced 3ex apart (KaTeX array.ts), not the 12pt of
   // ordinary arrays.
-  final baselineskip = group.colSeparationType == ColSeparationType.cd
+  final baselineskip = group.colSeparationType == ColumnSeparationType.cd
       ? calculateSize(const Measurement(3, 'ex'), options)
       : 12 * pt;
   final jot = 3 * pt;
@@ -207,7 +207,7 @@ BoxNode _buildArray(ArrayNode group, Options options) {
     // Column vlist. Cells are built first so the column width (the widest
     // cell) is known before they are placed, because the horizontal offset
     // that realizes the column's alignment depends on it.
-    final align = colDescr?.align ?? 'c';
+    final align = colDescr?.align ?? ColumnAlignment.center;
     final cells = <BoxNode>[];
     final shifts = <double>[];
     for (var r = 0; r < nr; r++) {
@@ -221,10 +221,10 @@ BoxNode _buildArray(ArrayNode group, Options options) {
       }
       // Force the cell to the row's height/depth (KaTeX overrides
       // elem.height/depth). Model the strut as a zero-width rule alongside the
-      // cell in an HBox: HBox takes max height/depth and sums widths (rule is
+      // cell in an HBoxNode: HBoxNode takes max height/depth and sums widths (rule is
       // zero-width), so the cell keeps its advance but the row dimensions win.
       final strut = RuleNode(width: 0, height: row.height, depth: row.depth);
-      cells.add(HBox([strut, elem]));
+      cells.add(HBoxNode([strut, elem]));
       shifts.add(row.pos - offset);
     }
     if (cells.isNotEmpty) {
@@ -243,13 +243,13 @@ BoxNode _buildArray(ArrayNode group, Options options) {
         final cell = cells[i];
         final slack = colWidth - cell.width;
         final leftPad = switch (align) {
-          'r' => slack,
-          'c' => slack / 2,
-          _ => 0.0,
+          ColumnAlignment.right => slack,
+          ColumnAlignment.center => slack / 2,
+          ColumnAlignment.left => 0.0,
         };
         colElems.add(
           VListChild.elem(
-            leftPad == 0 ? cell : HBox([KernNode(leftPad), cell]),
+            leftPad == 0 ? cell : HBoxNode([KernNode(leftPad), cell]),
             shift: shifts[i],
           ),
         );
@@ -258,7 +258,7 @@ BoxNode _buildArray(ArrayNode group, Options options) {
         positionType: VListPositionType.individualShift,
         children: colElems,
       );
-      cols.add(makeSpan([colVList], classes: ['col-align-$align']));
+      cols.add(makeSpan([colVList], classes: ['col-align-${align.letter}']));
     }
 
     // Post-gap.
@@ -300,8 +300,8 @@ BoxNode _buildArray(ArrayNode group, Options options) {
   }
 
   // Equation tags. The parser records a tag per row: an explicit `\tag{…}`
-  // (as a node list), `true` asking for an automatic number (the numbering
-  // of `{equation}` / `{align}`), or `false` for none (`\nonumber`).
+  // (its nodes), an automatic number (the numbering of `{equation}` /
+  // `{align}`), or none (`\nonumber`).
   //
   // Automatic numbers count from `KatexOptions.startingEquationNumber`
   // through the render-scoped [EquationCounter] — the port's equivalent of
@@ -316,12 +316,12 @@ BoxNode _buildArray(ArrayNode group, Options options) {
     for (var r = 0; r < tags.length && r < body.length; r++) {
       final tag = tags[r];
       final List<ParseNode>? tagBody;
-      if (tag is List) {
-        tagBody = tag.cast<ParseNode>();
-      } else if (tag == true) {
+      if (tag.content case final content?) {
+        tagBody = content;
+      } else if (tag.isNumbered) {
         tagBody = _autoTagNodes(options.equationCounter.take(), group.mode);
       } else {
-        continue; // `false` = no number, and it consumes none.
+        continue;
       }
       hasTag = true;
       final tagBox = makeSpan(
@@ -352,7 +352,7 @@ BoxNode _buildArray(ArrayNode group, Options options) {
 /// (`parseSymbol` → `_symbolNode`): the parentheses are open/close atoms
 /// and the digits are mathord, so the label lays out as if the user had
 /// typed it.
-List<ParseNode> _autoTagNodes(int number, Mode mode) {
+List<ParseNode> _autoTagNodes(int number, ParseMode mode) {
   final label = '($number)';
   final nodes = <ParseNode>[];
   for (var i = 0; i < label.length; i++) {
@@ -361,23 +361,23 @@ List<ParseNode> _autoTagNodes(int number, Mode mode) {
     if (data == null) continue; // Cannot happen for `(`, `)`, digits.
     final group = data.group;
     switch (group) {
-      case Group.bin:
-      case Group.rel:
-      case Group.open:
-      case Group.close:
-      case Group.punct:
-      case Group.inner:
-        nodes.add(AtomNode(mode: mode, text: char, family: group));
-      case Group.mathord:
-        nodes.add(MathOrdNode(mode: mode, text: char));
-      case Group.textord:
-        nodes.add(TextOrdNode(mode: mode, text: char));
-      case Group.spacing:
-        nodes.add(SpacingNode(mode: mode, text: char));
-      case Group.accent:
-        nodes.add(AccentTokenNode(mode: mode, text: char));
-      case Group.op:
-        nodes.add(OpTokenNode(mode: mode, text: char));
+      case SymbolGroup.bin:
+      case SymbolGroup.rel:
+      case SymbolGroup.open:
+      case SymbolGroup.close:
+      case SymbolGroup.punct:
+      case SymbolGroup.inner:
+        nodes.add(AtomParseNode(mode: mode, text: char, family: group));
+      case SymbolGroup.mathord:
+        nodes.add(MathOrdParseNode(mode: mode, text: char));
+      case SymbolGroup.textord:
+        nodes.add(TextOrdParseNode(mode: mode, text: char));
+      case SymbolGroup.spacing:
+        nodes.add(SpacingParseNode(mode: mode, text: char));
+      case SymbolGroup.accent:
+        nodes.add(AccentTokenParseNode(mode: mode, text: char));
+      case SymbolGroup.op:
+        nodes.add(OpTokenParseNode(mode: mode, text: char));
     }
   }
   return nodes;

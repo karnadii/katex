@@ -13,19 +13,28 @@ Changed since `katex_dart` 0.1.1, breaking:
 - The package is `katex_layout`, and its library is
   `package:katex_layout/katex_layout.dart`.
 - `throwOnError: false` no longer throws on a syntax error. `renderToBox` and
-  `renderToSvg` show the source in `errorColor`, as KaTeX does. `parseToNodes`
-  has no tree to return and still throws a `ParseError`.
+  `renderToSvg` show the source in red, as KaTeX does. `parseToNodes` has no
+  tree to return and still throws.
 - `KatexOptions.macros` is a `Map<String, String>`, `strict` is a
   `KatexStrict` and `trust` is a `KatexTrust`. They were `Object`s with the
   accepted types written in a comment. `toSettings()` and `toOptions()` are
   gone from the API.
-- `KernNode` and `RuleNode` of the parse tree are `KernParseNode` and
-  `RuleParseNode`, and are exported, so a tree can be built by hand. The box
-  nodes keep the short names.
-- `ParseError` takes a `SourceLocation`, and `SourceLocation.input` is the
-  source it points into.
+- The name of a class tells which tree it is in. All nodes of the parse tree end
+  in `ParseNode` (`TextNode` is `TextParseNode`), and all of the box tree in
+  `Node` (`HBox` and `VList` are `HBoxNode` and `VListNode`). The parse tree is
+  exported as a whole, so it can be built by hand.
+- `Mode`, `Group`, `StyleStr` and `ColSeparationType` are `ParseMode`,
+  `SymbolGroup`, `MathStyle` and `ColumnSeparationType`.
+- `ParseError` is `KatexParseException`. It takes a `SourceLocation`, and
+  `SourceLocation.input` is the source it points into.
+- The tags of an array are `ArrayRowTag`s, and `AlignSpec.align` and
+  `LapParseNode.alignment` are enums. They were `Object`s and `String`s.
+- `katexGlyphPath` looks up one outline by font and code point. It replaces the
+  map `katexGlyphPaths`.
+- `options` of the four functions is not nullable. Leave it out for the
+  defaults.
 - `KatexFontFamily`, `EncloseNotation`, `SvgPreserveAspectRatio` and
-  `ColSeparationType` are classes with constants, and `BoxNode` and `ParseNode`
+  `ColumnSeparationType` are classes with constants, and `BoxNode` and `ParseNode`
   have a hidden subtype. A switch over any of them needs a `_` case, so a later
   release can add to them without breaking yours.
 - A `TextRunMeasurer` takes a `TextRunRequest`, with the text, its KaTeX font and

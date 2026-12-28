@@ -10,7 +10,7 @@
 /// instances are fixed and reused.
 library;
 
-import 'package:katex_layout/src/ast/parse_node.dart' show StyleStr;
+import 'package:katex_layout/src/ast/parse_node.dart' show MathStyle;
 import 'package:meta/meta.dart';
 
 // IDs of the different styles (matching KaTeX's D, Dc, T, Tc, S, Sc, SS, SSc).
@@ -60,16 +60,16 @@ class Style {
   // ignore: constant_identifier_names
   static const Style SCRIPTSCRIPT = Style._(_ss, 3, cramped: false);
 
-  /// The (uncramped) style for a parse-node [StyleStr] keyword.
-  static Style fromStr(StyleStr style) {
+  /// The (uncramped) style for a parse-node [MathStyle] keyword.
+  static Style fromStr(MathStyle style) {
     switch (style) {
-      case StyleStr.display:
+      case MathStyle.display:
         return DISPLAY;
-      case StyleStr.text:
+      case MathStyle.text:
         return TEXT;
-      case StyleStr.script:
+      case MathStyle.script:
         return SCRIPT;
-      case StyleStr.scriptscript:
+      case MathStyle.scriptscript:
         return SCRIPTSCRIPT;
     }
   }

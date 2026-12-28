@@ -11,7 +11,11 @@ import 'package:katex_layout/src/box/box_node.dart' show FutureBoxNode;
 /// `countRevealableLeaves`, which ignore a type they do not know.
 bool _isPainted(BoxNode node) => switch (node) {
   GlyphNode() || RuleNode() || SvgPathNode() || TextRunNode() => true,
-  ImageNode() || EncloseNode() || HBox() || SpanNode() || VList() => true,
+  ImageNode() ||
+  EncloseNode() ||
+  HBoxNode() ||
+  SpanNode() ||
+  VListNode() => true,
   KernNode() || FutureBoxNode() => false,
 };
 

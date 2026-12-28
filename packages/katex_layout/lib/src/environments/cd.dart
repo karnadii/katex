@@ -37,34 +37,41 @@ const Map<String, String> _cdArrowFunctionName = <String, String>{
   '.': 'no arrow',
 };
 
-StylingNode _newCell(Mode mode) {
+StylingParseNode _newCell(ParseMode mode) {
   // An empty cell, shaped like the ones `parseArray` produces: CD is
   // always displaystyle.
-  return StylingNode(
+  return StylingParseNode(
     mode: mode,
-    style: StyleStr.display,
+    style: MathStyle.display,
     body: [],
     resetFont: true,
   );
 }
 
-bool _isStartOfArrow(ParseNode node) => node is TextOrdNode && node.text == '@';
+bool _isStartOfArrow(ParseNode node) =>
+    node is TextOrdParseNode && node.text == '@';
 
 bool _isLabelEnd(ParseNode node, String endChar) {
   final text = node is SymbolParseNode ? node.text : null;
-  return (node is MathOrdNode || node is AtomNode) && text == endChar;
+  return (node is MathOrdParseNode || node is AtomParseNode) && text == endChar;
 }
 
 SymbolParseNode _assertSymbolNode(ParseNode node) {
   if (node is! SymbolParseNode) {
-    throw ParseError('Expected node of symbol group type, got ${node.type}');
+    throw KatexParseException(
+      'Expected node of symbol group type, got ${node.type}',
+    );
   }
   return node;
 }
 
 /// Returns the parse tree of an arrow with its labels, acting like a macro
 /// expansion (mirrors KaTeX's `cdArrow`).
-ParseNode _cdArrow(String arrowChar, List<OrdGroupNode> labels, Parser parser) {
+ParseNode _cdArrow(
+  String arrowChar,
+  List<OrdGroupParseNode> labels,
+  Parser parser,
+) {
   final funcName = _cdArrowFunctionName[arrowChar];
   switch (funcName) {
     case r'\\cdrightarrow':
@@ -75,10 +82,10 @@ ParseNode _cdArrow(String arrowChar, List<OrdGroupNode> labels, Parser parser) {
       final leftLabel = parser.callFunction(r'\\cdleft', [
         labels[0],
       ], <ParseNode?>[]);
-      final bareArrow = AtomNode(
+      final bareArrow = AtomParseNode(
         mode: parser.mode,
         text: funcName!,
-        family: Group.rel,
+        family: SymbolGroup.rel,
       );
       final sizedArrow = parser.callFunction(r'\Big', [
         bareArrow,
@@ -86,7 +93,7 @@ ParseNode _cdArrow(String arrowChar, List<OrdGroupNode> labels, Parser parser) {
       final rightLabel = parser.callFunction(r'\\cdright', [
         labels[1],
       ], <ParseNode?>[]);
-      final arrowGroup = OrdGroupNode(
+      final arrowGroup = OrdGroupParseNode(
         mode: parser.mode,
         body: [leftLabel, sizedArrow, rightLabel],
       );
@@ -94,20 +101,20 @@ ParseNode _cdArrow(String arrowChar, List<OrdGroupNode> labels, Parser parser) {
     case r'\\cdlongequal':
       return parser.callFunction(
         r'\\cdlongequal',
-        [OrdGroupNode(mode: parser.mode, body: [])],
+        [OrdGroupParseNode(mode: parser.mode, body: [])],
         <ParseNode?>[null],
       );
     case r'\Vert':
-      final arrow = TextOrdNode(mode: parser.mode, text: r'\Vert');
+      final arrow = TextOrdParseNode(mode: parser.mode, text: r'\Vert');
       return parser.callFunction(r'\Big', [arrow], <ParseNode?>[]);
     default:
-      return TextOrdNode(mode: parser.mode, text: ' ');
+      return TextOrdParseNode(mode: parser.mode, text: ' ');
   }
 }
 
-/// Parses a `{CD}` environment into an [ArrayNode]. Mirrors KaTeX's
+/// Parses a `{CD}` environment into an [ArrayParseNode]. Mirrors KaTeX's
 /// `parseCD`.
-ArrayNode parseCD(Parser parser) {
+ArrayParseNode parseCD(Parser parser) {
   // Get the array's parse nodes with `\\` temporarily mapped to `\cr`.
   final parsedRows = <List<ParseNode>>[];
   parser.gullet.beginGroup();
@@ -129,12 +136,15 @@ ArrayNode parseCD(Parser parser) {
       }
       break;
     } else {
-      throw ParseError(r'Expected \\ or \cr or \end', loc: parser.fetch().loc);
+      throw KatexParseException(
+        r'Expected \\ or \cr or \end',
+        loc: parser.fetch().loc,
+      );
     }
   }
 
-  var row = <StylingNode>[];
-  final body = <List<StylingNode>>[row];
+  var row = <StylingParseNode>[];
+  final body = <List<StylingParseNode>>[row];
 
   // Loop through the parse nodes. Collect them into cells and arrows.
   for (var i = 0; i < parsedRows.length; i++) {
@@ -158,9 +168,9 @@ ArrayNode parseCD(Parser parser) {
         final arrowChar = _assertSymbolNode(rowNodes[j]).text;
 
         // Create two empty label nodes. We may or may not use them.
-        final labels = <OrdGroupNode>[
-          OrdGroupNode(mode: parser.mode, body: []),
-          OrdGroupNode(mode: parser.mode, body: []),
+        final labels = <OrdGroupParseNode>[
+          OrdGroupParseNode(mode: parser.mode, body: []),
+          OrdGroupParseNode(mode: parser.mode, body: []),
         ];
 
         // Process the arrow.
@@ -181,7 +191,7 @@ ArrayNode parseCD(Parser parser) {
                 break;
               }
               if (_isStartOfArrow(rowNodes[k])) {
-                throw ParseError(
+                throw KatexParseException(
                   'Missing a $arrowChar character to complete a CD arrow.',
                 );
               }
@@ -189,13 +199,13 @@ ArrayNode parseCD(Parser parser) {
             }
             if (inLabel) {
               // _isLabelEnd never returned true.
-              throw ParseError(
+              throw KatexParseException(
                 'Missing a $arrowChar character to complete a CD arrow.',
               );
             }
           }
         } else {
-          throw ParseError('Expected one of "<>AV=|." after @');
+          throw KatexParseException('Expected one of "<>AV=|." after @');
         }
 
         // Now join the arrow to its labels.
@@ -204,9 +214,9 @@ ArrayNode parseCD(Parser parser) {
         // Wrap the arrow in a styling node, to match `parseArray` behavior.
         // CD is always displaystyle.
         row.add(
-          StylingNode(
+          StylingParseNode(
             mode: parser.mode,
-            style: StyleStr.display,
+            style: MathStyle.display,
             body: [arrow],
             resetFont: true,
           ),
@@ -226,7 +236,7 @@ ArrayNode parseCD(Parser parser) {
       // vert arrow. Remove the empty cell placed at the beginning of `row`.
       row.removeAt(0);
     }
-    row = <StylingNode>[];
+    row = <StylingParseNode>[];
     body.add(row);
   }
 
@@ -239,17 +249,17 @@ ArrayNode parseCD(Parser parser) {
   // pre and post each get half an `\enskip`, i.e. 0.25em.
   final cols = List<AlignSpec>.filled(
     body[0].length,
-    const AlignSpec.align('c', pregap: 0.25, postgap: 0.25),
+    const AlignSpec.align(ColumnAlignment.center, pregap: 0.25, postgap: 0.25),
   );
 
-  return ArrayNode(
-    mode: Mode.math,
+  return ArrayParseNode(
+    mode: ParseMode.math,
     body: body,
     arraystretch: 1,
     addJot: true,
     rowGaps: const [null],
     cols: cols,
-    colSeparationType: ColSeparationType.cd,
+    colSeparationType: ColumnSeparationType.cd,
     hLinesBeforeRow: List<List<bool>>.generate(
       body.length + 1,
       (_) => <bool>[],

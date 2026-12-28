@@ -5,11 +5,11 @@ import 'package:test/test.dart';
 List<(String, String?)> _drawn(BoxNode box, [String? color]) => switch (box) {
   GlyphNode(:final text) => [(text, color)],
   TextRunNode(:final text) => [(text, color)],
-  HBox(:final children) => [for (final c in children) ..._drawn(c, color)],
+  HBoxNode(:final children) => [for (final c in children) ..._drawn(c, color)],
   SpanNode(:final children) => [
     for (final c in children) ..._drawn(c, box.color ?? color),
   ],
-  VList(:final positions) => [
+  VListNode(:final positions) => [
     for (final p in positions) ..._drawn(p.box, color),
   ],
   EncloseNode(:final child) => _drawn(child, color),
@@ -24,7 +24,7 @@ void main() {
 
     test('true throws a ParseError from every entry point', () {
       for (final render in [parseToNodes, renderToBox, renderToSvg]) {
-        expect(() => render(r'\frac{a}'), throwsA(isA<ParseError>()));
+        expect(() => render(r'\frac{a}'), throwsA(isA<KatexParseException>()));
       }
     });
 
@@ -51,7 +51,7 @@ void main() {
     test('false still throws from parseToNodes, which has no tree', () {
       expect(
         () => parseToNodes(r'\frac{a}', options: lenient),
-        throwsA(isA<ParseError>()),
+        throwsA(isA<KatexParseException>()),
       );
     });
 
@@ -75,7 +75,7 @@ void main() {
           tex,
           options: const KatexOptions(strict: KatexStrict.error),
         ),
-        throwsA(isA<ParseError>()),
+        throwsA(isA<KatexParseException>()),
       );
     });
 
@@ -94,7 +94,7 @@ void main() {
       final strict = KatexStrict.when((_) => KatexStrict.error);
       expect(
         () => renderToBox(tex, options: KatexOptions(strict: strict)),
-        throwsA(isA<ParseError>()),
+        throwsA(isA<KatexParseException>()),
       );
     });
 
@@ -148,10 +148,13 @@ void main() {
 
   test('kern and rule nodes can be built by hand', () {
     final nodes = [
-      const MathOrdNode(mode: Mode.math, text: 'a'),
-      const KernParseNode(mode: Mode.math, dimension: Measurement(1, 'em')),
+      const MathOrdParseNode(mode: ParseMode.math, text: 'a'),
+      const KernParseNode(
+        mode: ParseMode.math,
+        dimension: Measurement(1, 'em'),
+      ),
       const RuleParseNode(
-        mode: Mode.math,
+        mode: ParseMode.math,
         width: Measurement(1, 'em'),
         height: Measurement(1, 'em'),
       ),

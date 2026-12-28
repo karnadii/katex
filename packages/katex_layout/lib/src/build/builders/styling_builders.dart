@@ -14,38 +14,38 @@ import 'package:katex_layout/src/build/style.dart';
 /// Registers the wrapper/presentation builders into [registry].
 void registerStylingBuilders(Map<String, GroupBuilder> registry) {
   registry['font'] = (node, options) =>
-      _buildFont(node as ast.FontNode, options);
+      _buildFont(node as ast.FontParseNode, options);
   registry['color'] = (node, options) =>
-      _buildColor(node as ast.ColorNode, options);
+      _buildColor(node as ast.ColorParseNode, options);
   registry['sizing'] = (node, options) =>
-      _buildSizing(node as ast.SizingNode, options);
+      _buildSizing(node as ast.SizingParseNode, options);
   registry['styling'] = (node, options) =>
-      _buildStyling(node as ast.StylingNode, options);
+      _buildStyling(node as ast.StylingParseNode, options);
   registry['text'] = (node, options) =>
-      _buildText(node as ast.TextNode, options);
+      _buildText(node as ast.TextParseNode, options);
   registry['mclass'] = (node, options) =>
-      _buildMclass(node as ast.MclassNode, options);
+      _buildMclass(node as ast.MclassParseNode, options);
   registry['overline'] = (node, options) =>
-      _buildOverline(node as ast.OverlineNode, options);
+      _buildOverline(node as ast.OverlineParseNode, options);
   registry['underline'] = (node, options) =>
-      _buildUnderline(node as ast.UnderlineNode, options);
+      _buildUnderline(node as ast.UnderlineParseNode, options);
   registry['kern'] = (node, options) =>
       _buildKern(node as ast.KernParseNode, options);
   registry['phantom'] = (node, options) =>
-      _buildPhantom(node as ast.PhantomNode, options);
+      _buildPhantom(node as ast.PhantomParseNode, options);
   registry['rule'] = (node, options) =>
       _buildRule(node as ast.RuleParseNode, options);
 }
 
 // ---- font ----------------------------------------------------------------
 
-BoxNode _buildFont(ast.FontNode group, Options options) {
+BoxNode _buildFont(ast.FontParseNode group, Options options) {
   return buildGroup(group.body, options.withFont(group.font));
 }
 
 // ---- color ----------------------------------------------------------------
 
-BoxNode _buildColor(ast.ColorNode group, Options options) {
+BoxNode _buildColor(ast.ColorParseNode group, Options options) {
   final elements = buildExpression(
     group.body,
     options.withColor(group.color),
@@ -58,7 +58,7 @@ BoxNode _buildColor(ast.ColorNode group, Options options) {
 
 // ---- sizing ----------------------------------------------------------------
 
-BoxNode _buildSizing(ast.SizingNode group, Options options) {
+BoxNode _buildSizing(ast.SizingParseNode group, Options options) {
   final newOptions = options.havingSize(group.size);
   return _sizingGroup(group.body, newOptions, options);
 }
@@ -78,7 +78,7 @@ BoxNode _sizingGroup(
 
 // ---- styling ----------------------------------------------------------------
 
-BoxNode _buildStyling(ast.StylingNode group, Options options) {
+BoxNode _buildStyling(ast.StylingParseNode group, Options options) {
   final newStyle = Style.fromStr(group.style);
   var newOptions = options.havingStyle(newStyle);
   if (group.resetFont ?? false) {
@@ -104,7 +104,7 @@ const Map<String, String> _textFontShapes = {
   r'\textup': 'textup',
 };
 
-Options _optionsWithFont(ast.TextNode group, Options options) {
+Options _optionsWithFont(ast.TextParseNode group, Options options) {
   final font = group.font;
   if (font == null) {
     return options;
@@ -122,7 +122,7 @@ Options _optionsWithFont(ast.TextNode group, Options options) {
   return options;
 }
 
-BoxNode _buildText(ast.TextNode group, Options options) {
+BoxNode _buildText(ast.TextParseNode group, Options options) {
   final newOptions = _optionsWithFont(group, options);
   final inner = buildExpression(group.body, newOptions, isRealGroup: true);
   return withAtomClass(
@@ -134,7 +134,7 @@ BoxNode _buildText(ast.TextNode group, Options options) {
 
 // ---- mclass ----------------------------------------------------------------
 
-BoxNode _buildMclass(ast.MclassNode group, Options options) {
+BoxNode _buildMclass(ast.MclassParseNode group, Options options) {
   final elements = buildExpression(group.body, options, isRealGroup: true);
   return withAtomClass(
     makeFragment(elements),
@@ -145,7 +145,7 @@ BoxNode _buildMclass(ast.MclassNode group, Options options) {
 
 // ---- overline / underline ---------------------------------------------------
 
-BoxNode _buildOverline(ast.OverlineNode group, Options options) {
+BoxNode _buildOverline(ast.OverlineParseNode group, Options options) {
   final innerGroup = buildGroup(group.body, options.havingCrampedStyle());
   final defaultRuleThickness = options.fontMetrics().defaultRuleThickness;
   final line = RuleNode(width: innerGroup.width, height: defaultRuleThickness);
@@ -165,7 +165,7 @@ BoxNode _buildOverline(ast.OverlineNode group, Options options) {
   );
 }
 
-BoxNode _buildUnderline(ast.UnderlineNode group, Options options) {
+BoxNode _buildUnderline(ast.UnderlineParseNode group, Options options) {
   final innerGroup = buildGroup(group.body, options);
   final defaultRuleThickness = options.fontMetrics().defaultRuleThickness;
   final line = RuleNode(width: innerGroup.width, height: defaultRuleThickness);
@@ -199,7 +199,7 @@ BoxNode _buildKern(ast.KernParseNode group, Options options) {
 
 // ---- phantom ----------------------------------------------------------------
 
-BoxNode _buildPhantom(ast.PhantomNode group, Options options) {
+BoxNode _buildPhantom(ast.PhantomParseNode group, Options options) {
   final elements = buildExpression(
     group.body,
     options.withPhantom(),

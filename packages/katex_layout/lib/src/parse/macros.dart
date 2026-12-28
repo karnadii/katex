@@ -23,8 +23,8 @@ import 'package:katex_layout/src/symbols/symbols.dart';
 /// Mirrors KaTeX's `MacroContextInterface`. Only the members needed by the MVP
 /// builtin macros (and the Parser surface) are declared here.
 abstract class MacroContext {
-  /// The current TeX [Mode] (math or text).
-  Mode get mode;
+  /// The current TeX [ParseMode] (math or text).
+  ParseMode get mode;
 
   /// Returns the topmost token on the stack, without expanding it. Similar in
   /// behavior to TeX's `\futurelet`.
@@ -194,7 +194,7 @@ Map<String, MacroDefinition> _defineBuiltinMacros() {
     r'\DOTSX': r'\dotsx',
   };
 
-  const dotsbGroups = <Group>{Group.bin, Group.rel};
+  const dotsbGroups = <SymbolGroup>{SymbolGroup.bin, SymbolGroup.rel};
 
   // \dots — choose the kind of ellipsis based on the following token.
   defineMacro(r'\dots', (MacroContext context) {
@@ -206,7 +206,7 @@ Map<String, MacroDefinition> _defineBuiltinMacros() {
     } else if (next.length >= 4 && next.substring(0, 4) == r'\not') {
       thedots = r'\dotsb';
     } else {
-      final sym = Symbols.lookup(Mode.math, next);
+      final sym = Symbols.lookup(ParseMode.math, next);
       if (sym != null && dotsbGroups.contains(sym.group)) {
         thedots = r'\dotsb';
       }
@@ -258,7 +258,7 @@ Map<String, MacroDefinition> _defineBuiltinMacros() {
   // math one depending on the expander's current mode.
   defineMacro(r'\TextOrMath', (MacroContext context) {
     final args = context.consumeArgs(2);
-    if (context.mode == Mode.text) {
+    if (context.mode == ParseMode.text) {
       return MacroExpansion(tokens: args[0], numArgs: 0);
     } else {
       return MacroExpansion(tokens: args[1], numArgs: 0);
@@ -501,7 +501,7 @@ Map<String, MacroDefinition> _defineBuiltinMacros() {
   defineMacro(r'\tag@paren', r'\tag@literal{({#1})}');
   defineMacro(r'\tag@literal', (MacroContext context) {
     if (context.macros.get(r'\df@tag') != null) {
-      throw ParseError(r'Multiple \tag');
+      throw KatexParseException(r'Multiple \tag');
     }
     return r'\gdef\df@tag{\text{#1}}';
   });

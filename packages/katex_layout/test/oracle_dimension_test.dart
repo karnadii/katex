@@ -72,8 +72,9 @@ const double _passThreshold = 1;
 String _repoRoot() {
   var dir = Directory.current.absolute.path;
   while (true) {
-    if (Directory(p.join(dir, 'reference', 'fixtures', 'metrics'))
-        .existsSync()) {
+    if (Directory(
+      p.join(dir, 'reference', 'fixtures', 'metrics'),
+    ).existsSync()) {
       return dir;
     }
     final parent = p.dirname(dir);

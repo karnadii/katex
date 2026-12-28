@@ -8,9 +8,9 @@ import 'package:katex_layout/src/parse/source_location.dart';
 /// The error thrown by KaTeX functions when parsing/lexing fails.
 ///
 /// Tells a mistake in the LaTeX, which a user can correct, from a bug.
-final class ParseError implements Exception {
+final class KatexParseException implements Exception {
   /// Creates an error about the source at [loc], if that is known.
-  factory ParseError(String message, {SourceLocation? loc}) {
+  factory KatexParseException(String message, {SourceLocation? loc}) {
     var error = 'KaTeX parse error: $message';
     int? start;
     int? end;
@@ -51,7 +51,7 @@ final class ParseError implements Exception {
       error += '$left$underlined$right';
     }
 
-    return ParseError._(
+    return KatexParseException._(
       message: error,
       rawMessage: message,
       position: start,
@@ -59,7 +59,7 @@ final class ParseError implements Exception {
     );
   }
 
-  ParseError._({
+  KatexParseException._({
     required this.message,
     required this.rawMessage,
     this.position,

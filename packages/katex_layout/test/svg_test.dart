@@ -91,7 +91,7 @@ void main() {
     });
 
     test('HBox of two glyphs advances x for the second child', () {
-      final node = HBox([glyph('a'), glyph('b', width: 0.6)]);
+      final node = HBoxNode([glyph('a'), glyph('b', width: 0.6)]);
       final svg = serializeBox(node);
       final doc = XmlDocument.parse(svg);
 
@@ -108,7 +108,7 @@ void main() {
     });
 
     test('KernNode advances x without emitting a node', () {
-      final node = HBox([glyph('a'), const KernNode(0.25), glyph('b')]);
+      final node = HBoxNode([glyph('a'), const KernNode(0.25), glyph('b')]);
       final svg = serializeBox(node);
       final doc = XmlDocument.parse(svg);
 
@@ -119,11 +119,11 @@ void main() {
 
     test('VList with a rule between two HBoxes (fraction-like)', () {
       // Numerator above baseline, rule on the axis, denominator below.
-      final numerator = HBox([glyph('a')]);
-      final denominator = HBox([glyph('b')]);
+      final numerator = HBoxNode([glyph('a')]);
+      final denominator = HBoxNode([glyph('b')]);
       const rule = RuleNode(width: 0.5, height: 0.04);
 
-      final vlist = VList(
+      final vlist = VListNode(
         positionType: VListPositionType.individualShift,
         children: [
           VListChild.elem(numerator, shift: -0.5),
@@ -167,7 +167,7 @@ void main() {
     });
 
     test('XML special characters in glyphs are escaped', () {
-      final node = HBox([glyph('<'), glyph('&'), glyph('>')]);
+      final node = HBoxNode([glyph('<'), glyph('&'), glyph('>')]);
       final svg = serializeBox(node);
 
       // Parses despite the raw <, &, > characters.

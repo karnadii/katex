@@ -8,10 +8,10 @@
 ///  * [GlyphNode] → a [TextPainter] placed on its baseline (with skew applied
 ///    as a horizontal nudge, like the serializer).
 ///  * [RuleNode] → a filled [Canvas.drawRect].
-///  * [HBox] / [SpanNode] children → laid out left-to-right (x advances by
+///  * [HBoxNode] / [SpanNode] children → laid out left-to-right (x advances by
 ///    child width); [KernNode]s just advance x.
-///  * [VList] → children placed at their resolved downward shifts
-///    ([VList.positions]) — exactly the convention the serializer uses.
+///  * [VListNode] → children placed at their resolved downward shifts
+///    ([VListNode.positions]) — exactly the convention the serializer uses.
 ///  * [SpanNode] → applies its color to descendants.
 ///  * [SvgPathNode] → the SVG `d` path is parsed to a [Path] and filled via
 ///    [Canvas.drawPath], with the path's viewBox mapped onto the node's box
@@ -74,18 +74,12 @@ Size boxSizePx(BoxNode root, double fontSize) {
   return Size(w < 0 ? 0 : w, h < 0 ? 0 : h);
 }
 
-/// Ink-overflow pad (em) added on every side of a rendered box, matching the
-/// SVG serializer's content pad. Glyph/SVG ink can extend past the metric box
-/// (bold-glyph overshoot, brace SVG, deep `\cfrac` denominators); without this
-/// margin a parent (or an offscreen raster) clips it.
-const double kInkOverflowPadEm = 0.08;
-
-/// [boxSizePx] grown by [kInkOverflowPadEm] on every side. Use this as the
+/// [boxSizePx] grown by [KatexBoxPainter.inkOverflowPadEm] on every side. Use this as the
 /// canvas/widget size whenever painting with `KatexBoxPainter(inkPadEm: …)`.
 Size boxSizePxPadded(
   BoxNode root,
   double fontSize, {
-  double padEm = kInkOverflowPadEm,
+  double padEm = KatexBoxPainter.inkOverflowPadEm,
 }) {
   final s = boxSizePx(root, fontSize);
   final p = padEm * fontSize;
@@ -109,11 +103,11 @@ int countRevealableLeaves(BoxNode node) {
       return 1;
     case KernNode():
       return 0;
-    case HBox():
+    case HBoxNode():
       return node.children.fold(0, (s, c) => s + countRevealableLeaves(c));
     case SpanNode():
       return node.children.fold(0, (s, c) => s + countRevealableLeaves(c));
-    case VList():
+    case VListNode():
       return node.positions.fold(0, (s, p) => s + countRevealableLeaves(p.box));
     case EncloseNode():
       // One op for the frame/fill/strike decorations, plus the child's leaves.
@@ -167,11 +161,14 @@ final class KatexBoxPainter extends CustomPainter {
   /// revealed. Also serves as the painter's `repaint` listenable.
   final Animation<double>? progress;
 
+  /// An [inkPadEm] that is enough for every formula.
+  static const double inkOverflowPadEm = 0.08;
+
   /// Extra padding (in em) added on every side before painting, so glyph/SVG
   /// ink that overflows the metric box (bold-glyph overshoot, brace SVG, deep
   /// `\cfrac` denominators) is not clipped. Mirrors the SVG serializer's
   /// content-overflow pad. The painter shifts its origin by
-  /// `inkPadEm * fontSize`, and [size] includes it. [kInkOverflowPadEm] is
+  /// `inkPadEm * fontSize`, and [size] includes it. [inkOverflowPadEm] is
   /// enough for every formula.
   final double inkPadEm;
 
@@ -347,7 +344,7 @@ final class KatexBoxPainter extends CustomPainter {
         );
       case KernNode():
         break;
-      case HBox():
+      case HBoxNode():
         _collectHorizontal(
           node.children,
           x,
@@ -359,7 +356,7 @@ final class KatexBoxPainter extends CustomPainter {
       case SpanNode():
         final spanColor = _parseColor(node.color) ?? currentColor;
         _collectHorizontal(node.children, x, baselineY, spanColor, ops, pass);
-      case VList():
+      case VListNode():
         for (final pos in node.positions) {
           _collect(
             pos.box,
@@ -479,9 +476,9 @@ final class KatexBoxPainter extends CustomPainter {
         _paintRule(canvas, node, x, baselineY, currentColor, pass);
       case KernNode():
         // A bare kern has no visual; it only advances x inside an
-        // HBox/Span, which the horizontal layout handles.
+        // HBoxNode/Span, which the horizontal layout handles.
         break;
-      case HBox():
+      case HBoxNode():
         _paintHorizontal(
           canvas,
           node.children,
@@ -492,7 +489,7 @@ final class KatexBoxPainter extends CustomPainter {
         );
       case SpanNode():
         _paintSpan(canvas, node, x, baselineY, currentColor, pass);
-      case VList():
+      case VListNode():
         _paintVList(canvas, node, x, baselineY, currentColor, pass);
       case SvgPathNode():
         _paintSvgPath(canvas, node, x, baselineY, currentColor, pass);
@@ -979,7 +976,7 @@ final class KatexBoxPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTRB(left, top, right, bottom), paint);
   }
 
-  // --- Horizontal layout (HBox + Span children) -----------------------------
+  // --- Horizontal layout (HBoxNode + Span children) -----------------------------
 
   void _paintHorizontal(
     Canvas canvas,
@@ -1014,11 +1011,11 @@ final class KatexBoxPainter extends CustomPainter {
     _paintHorizontal(canvas, node.children, x, baselineY, spanColor, pass);
   }
 
-  // --- VList ----------------------------------------------------------------
+  // --- VListNode ----------------------------------------------------------------
 
   void _paintVList(
     Canvas canvas,
-    VList node,
+    VListNode node,
     double x,
     double baselineY,
     Color currentColor,

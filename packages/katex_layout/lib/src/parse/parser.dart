@@ -40,7 +40,7 @@ const Set<String> _endOfExpression = <String>{
 class Parser {
   /// Creates a parser over [input] with [settings].
   Parser(String input, this.settings)
-    : mode = Mode.math,
+    : mode = ParseMode.math,
       leftrightDepth = 0,
       nextToken = null {
     // Ensure the builtin functions/environments are registered.
@@ -51,7 +51,7 @@ class Parser {
   }
 
   /// The current parsing mode (math or text).
-  Mode mode;
+  ParseMode mode;
 
   /// The gullet (macro expander) feeding fully-expanded tokens.
   late final MacroExpander gullet;
@@ -68,7 +68,7 @@ class Parser {
   /// Checks the current lookahead token matches [text], throwing otherwise.
   void expect(String text, {bool consume = true}) {
     if (fetch().text != text) {
-      throw ParseError(
+      throw KatexParseException(
         "Expected '$text', got '${fetch().text}'",
         loc: fetch().loc,
       );
@@ -89,7 +89,7 @@ class Parser {
   }
 
   /// Switches between text and math modes.
-  void switchMode(Mode newMode) {
+  void switchMode(ParseMode newMode) {
     mode = newMode;
     gullet.switchMode(newMode);
   }
@@ -136,7 +136,7 @@ class Parser {
   }) {
     final body = <ParseNode>[];
     while (true) {
-      if (mode == Mode.math) {
+      if (mode == ParseMode.math) {
         consumeSpaces();
       }
       final lex = fetch();
@@ -154,12 +154,12 @@ class Parser {
       final atom = parseAtom(breakOnTokenText);
       if (atom == null) {
         break;
-      } else if (atom is InternalNode) {
+      } else if (atom is InternalParseNode) {
         continue;
       }
       body.add(atom);
     }
-    if (mode == Mode.text) {
+    if (mode == ParseMode.text) {
       _formLigatures(body);
     }
     return handleInfixNodes(body);
@@ -172,9 +172,9 @@ class Parser {
 
     for (var i = 0; i < body.length; i++) {
       final node = body[i];
-      if (node is InfixNode) {
+      if (node is InfixParseNode) {
         if (overIndex != -1) {
-          throw ParseError('only one infix operator per group');
+          throw KatexParseException('only one infix operator per group');
         }
         overIndex = i;
         funcName = node.replaceWith;
@@ -188,16 +188,16 @@ class Parser {
       final numerBody = body.sublist(0, overIndex);
       final denomBody = body.sublist(overIndex + 1);
 
-      if (numerBody.length == 1 && numerBody[0] is OrdGroupNode) {
+      if (numerBody.length == 1 && numerBody[0] is OrdGroupParseNode) {
         numerNode = numerBody[0];
       } else {
-        numerNode = OrdGroupNode(mode: mode, body: numerBody);
+        numerNode = OrdGroupParseNode(mode: mode, body: numerBody);
       }
 
-      if (denomBody.length == 1 && denomBody[0] is OrdGroupNode) {
+      if (denomBody.length == 1 && denomBody[0] is OrdGroupParseNode) {
         denomNode = denomBody[0];
       } else {
-        denomNode = OrdGroupNode(mode: mode, body: denomBody);
+        denomNode = OrdGroupParseNode(mode: mode, body: denomBody);
       }
 
       final ParseNode node;
@@ -228,22 +228,25 @@ class Parser {
     ParseNode? group;
     do {
       group = parseGroup(name);
-    } while (group is InternalNode);
+    } while (group is InternalParseNode);
 
     if (group == null) {
-      throw ParseError("Expected group after '$symbol'", loc: symbolToken.loc);
+      throw KatexParseException(
+        "Expected group after '$symbol'",
+        loc: symbolToken.loc,
+      );
     }
     return group;
   }
 
   /// Converts unsupported command text into a colored text node.
-  ColorNode formatUnsupportedCmd(String text) {
+  ColorParseNode formatUnsupportedCmd(String text) {
     final textordArray = <ParseNode>[
       for (var i = 0; i < text.length; i++)
-        TextOrdNode(mode: Mode.text, text: text[i]),
+        TextOrdParseNode(mode: ParseMode.text, text: text[i]),
     ];
-    final textNode = TextNode(mode: mode, body: textordArray);
-    return ColorNode(
+    final textNode = TextParseNode(mode: mode, body: textordArray);
+    return ColorParseNode(
       mode: mode,
       color: settings.errorColor,
       body: <ParseNode>[textNode],
@@ -254,10 +257,10 @@ class Parser {
   ParseNode? parseAtom(String? breakOnTokenText) {
     final base = parseGroup('atom', breakOnTokenText);
 
-    if (base is InternalNode) {
+    if (base is InternalParseNode) {
       return base;
     }
-    if (mode == Mode.text) {
+    if (mode == ParseMode.text) {
       return base;
     }
 
@@ -268,17 +271,17 @@ class Parser {
       final lex = fetch();
 
       if (lex.text == r'\limits' || lex.text == r'\nolimits') {
-        if (base is OpNode) {
-          // OpNode is immutable; replace it with an updated copy below by
+        if (base is OpParseNode) {
+          // OpParseNode is immutable; replace it with an updated copy below by
           // mutating via reconstruction. Mirror KaTeX semantics by tracking
           // the override.
           _applyLimits(base, lex.text == r'\limits');
-        } else if (base is OperatorNameNode) {
+        } else if (base is OperatorNameParseNode) {
           if (base.alwaysHandleSupSub) {
             _applyLimits(base, lex.text == r'\limits');
           }
         } else {
-          throw ParseError(
+          throw KatexParseException(
             'Limit controls must follow a math operator',
             loc: lex.loc,
           );
@@ -286,19 +289,19 @@ class Parser {
         consume();
       } else if (lex.text == '^') {
         if (superscript != null) {
-          throw ParseError('Double superscript', loc: lex.loc);
+          throw KatexParseException('Double superscript', loc: lex.loc);
         }
         superscript = handleSupSubscript('superscript');
       } else if (lex.text == '_') {
         if (subscript != null) {
-          throw ParseError('Double subscript', loc: lex.loc);
+          throw KatexParseException('Double subscript', loc: lex.loc);
         }
         subscript = handleSupSubscript('subscript');
       } else if (lex.text == "'") {
         if (superscript != null) {
-          throw ParseError('Double superscript', loc: lex.loc);
+          throw KatexParseException('Double superscript', loc: lex.loc);
         }
-        final prime = TextOrdNode(mode: mode, text: r'\prime');
+        final prime = TextOrdParseNode(mode: mode, text: r'\prime');
         final primes = <ParseNode>[prime];
         consume();
         while (fetch().text == "'") {
@@ -308,7 +311,7 @@ class Parser {
         if (fetch().text == '^') {
           primes.add(handleSupSubscript('superscript'));
         }
-        superscript = OrdGroupNode(mode: mode, body: primes);
+        superscript = OrdGroupParseNode(mode: mode, body: primes);
       } else {
         break;
       }
@@ -318,7 +321,7 @@ class Parser {
     if (superscript == null && subscript == null) {
       return resolvedBase;
     }
-    return SupSubNode(
+    return SupSubParseNode(
       mode: mode,
       base: resolvedBase,
       sup: superscript,
@@ -343,9 +346,9 @@ class Parser {
     if (override == null) {
       return base;
     }
-    if (base is OpNode) {
+    if (base is OpParseNode) {
       return base.copyWith(limits: override, alwaysHandleSupSub: true);
-    } else if (base is OperatorNameNode) {
+    } else if (base is OperatorNameParseNode) {
       return base.copyWith(limits: override);
     }
     return base;
@@ -362,17 +365,17 @@ class Parser {
     consume();
 
     if (name != null && name != 'atom' && !funcData.allowedInArgument) {
-      throw ParseError(
+      throw KatexParseException(
         "Got function '$func' with no arguments as $name",
         loc: token.loc,
       );
-    } else if (mode == Mode.text && !funcData.allowedInText) {
-      throw ParseError(
+    } else if (mode == ParseMode.text && !funcData.allowedInText) {
+      throw KatexParseException(
         "Can't use function '$func' in text mode",
         loc: token.loc,
       );
-    } else if (mode == Mode.math && !funcData.allowedInMath) {
-      throw ParseError(
+    } else if (mode == ParseMode.math && !funcData.allowedInMath) {
+      throw KatexParseException(
         "Can't use function '$func' in math mode",
         loc: token.loc,
       );
@@ -413,7 +416,7 @@ class Parser {
     if (func != null && func.handler != null) {
       return func.handler!(context, args, optArgs);
     }
-    throw ParseError('No function handler for $name');
+    throw KatexParseException('No function handler for $name');
   }
 
   /// Parses the arguments of a function or environment.
@@ -451,7 +454,7 @@ class Parser {
       } else if (arg != null) {
         args.add(arg);
       } else {
-        throw ParseError('Null argument, please report this as a bug');
+        throw KatexParseException('Null argument, please report this as a bug');
       }
     }
 
@@ -468,15 +471,15 @@ class Parser {
       case ArgType.url:
         return parseUrlGroup(optional);
       case ArgType.math:
-        return parseArgumentGroup(optional, Mode.math);
+        return parseArgumentGroup(optional, ParseMode.math);
       case ArgType.text:
-        return parseArgumentGroup(optional, Mode.text);
+        return parseArgumentGroup(optional, ParseMode.text);
       case ArgType.hbox:
-        final group = parseArgumentGroup(optional, Mode.text);
+        final group = parseArgumentGroup(optional, ParseMode.text);
         return group != null
-            ? StylingNode(
+            ? StylingParseNode(
                 mode: group.mode,
-                style: StyleStr.text,
+                style: MathStyle.text,
                 body: <ParseNode>[group],
                 resetFont: true,
               )
@@ -484,15 +487,18 @@ class Parser {
       case ArgType.raw:
         final token = parseStringGroup(optional);
         return token != null
-            ? RawNode(mode: Mode.text, string: token.text)
+            ? RawParseNode(mode: ParseMode.text, string: token.text)
             : null;
       case ArgType.primitive:
         if (optional) {
-          throw ParseError('A primitive argument cannot be optional');
+          throw KatexParseException('A primitive argument cannot be optional');
         }
         final group = parseGroup(name);
         if (group == null) {
-          throw ParseError('Expected group as $name', loc: fetch().loc);
+          throw KatexParseException(
+            'Expected group as $name',
+            loc: fetch().loc,
+          );
         }
         return group;
       case null:
@@ -526,7 +532,7 @@ class Parser {
 
   /// Parses a URL argument (`\href`/`\url`), tweaking catcodes so `~`/`%` and
   /// escaped specials pass through. Port of KaTeX's `parseUrlGroup`. Returns a
-  /// [RawNode] carrying the resolved URL string.
+  /// [RawParseNode] carrying the resolved URL string.
   ParseNode? parseUrlGroup(bool optional) {
     gullet.lexer
       ..setCatcode('%', 13) // active character
@@ -543,7 +549,7 @@ class Parser {
       _urlSpecialsRegex,
       (m) => m.group(1)!,
     );
-    return RawNode(mode: mode, string: url);
+    return RawParseNode(mode: mode, string: url);
   }
 
   /// Parses a regex-delimited group (used for unbraced size arguments).
@@ -559,7 +565,7 @@ class Parser {
       consume();
     }
     if (str.isEmpty) {
-      throw ParseError(
+      throw KatexParseException(
         "Invalid $modeName: '${firstToken.text}'",
         loc: firstToken.loc,
       );
@@ -568,24 +574,24 @@ class Parser {
   }
 
   /// Parses a color description argument.
-  ColorTokenNode? parseColorGroup(bool optional) {
+  ColorTokenParseNode? parseColorGroup(bool optional) {
     final res = parseStringGroup(optional);
     if (res == null) {
       return null;
     }
     final match = _colorRegex.firstMatch(res.text);
     if (match == null) {
-      throw ParseError("Invalid color: '${res.text}'", loc: res.loc);
+      throw KatexParseException("Invalid color: '${res.text}'", loc: res.loc);
     }
     var color = match.group(0)!;
     if (_bareHexColorRegex.hasMatch(color)) {
       color = '#$color';
     }
-    return ColorTokenNode(mode: mode, color: color);
+    return ColorTokenParseNode(mode: mode, color: color);
   }
 
   /// Parses a size specification (magnitude + unit).
-  SizeNode? parseSizeGroup(bool optional) {
+  SizeParseNode? parseSizeGroup(bool optional) {
     Token? res;
     var isBlank = false;
     gullet.consumeSpaces();
@@ -603,14 +609,14 @@ class Parser {
     }
     final match = _sizeMatchRegex.firstMatch(res.text);
     if (match == null) {
-      throw ParseError("Invalid size: '${res.text}'", loc: res.loc);
+      throw KatexParseException("Invalid size: '${res.text}'", loc: res.loc);
     }
     final number = double.parse('${match.group(1)}${match.group(2)}');
     final unit = match.group(3)!;
     if (!_validUnit(unit)) {
-      throw ParseError("Invalid unit: '$unit'", loc: res.loc);
+      throw KatexParseException("Invalid unit: '$unit'", loc: res.loc);
     }
-    return SizeNode(
+    return SizeParseNode(
       mode: mode,
       value: Measurement(number, unit),
       isBlank: isBlank,
@@ -618,7 +624,7 @@ class Parser {
   }
 
   /// Parses an argument in the (optionally switched) [argMode].
-  OrdGroupNode? parseArgumentGroup(bool optional, Mode? argMode) {
+  OrdGroupParseNode? parseArgumentGroup(bool optional, ParseMode? argMode) {
     final argToken = gullet.scanArgument(isOptional: optional);
     if (argToken == null) {
       return null;
@@ -635,7 +641,7 @@ class Parser {
     );
     expect('EOF');
     gullet.endGroup();
-    final result = OrdGroupNode(
+    final result = OrdGroupParseNode(
       mode: mode,
       loc: argToken.loc,
       body: expression,
@@ -666,7 +672,7 @@ class Parser {
       final lastToken = fetch();
       expect(groupEnd);
       gullet.endGroup();
-      result = OrdGroupNode(
+      result = OrdGroupParseNode(
         mode: mode,
         loc: SourceLocation.range(firstToken.loc, lastToken.loc),
         body: expression,
@@ -679,7 +685,7 @@ class Parser {
           text[0] == r'\' &&
           !implicitCommands.contains(text)) {
         if (settings.throwOnError) {
-          throw ParseError(
+          throw KatexParseException(
             'Undefined control sequence: $text',
             loc: firstToken.loc,
           );
@@ -696,20 +702,22 @@ class Parser {
     var n = group.length - 1;
     for (var i = 0; i < n; ++i) {
       final a = group[i];
-      if (a is! TextOrdNode) {
+      if (a is! TextOrdParseNode) {
         continue;
       }
       final v = a.text;
       final next = group[i + 1];
-      if (next is! TextOrdNode) {
+      if (next is! TextOrdParseNode) {
         continue;
       }
       if (v == '-' && next.text == '-') {
         final afterNext = i + 2 < group.length ? group[i + 2] : null;
-        if (i + 1 < n && afterNext is TextOrdNode && afterNext.text == '-') {
+        if (i + 1 < n &&
+            afterNext is TextOrdParseNode &&
+            afterNext.text == '-') {
           group.replaceRange(i, i + 3, <ParseNode>[
-            TextOrdNode(
-              mode: Mode.text,
+            TextOrdParseNode(
+              mode: ParseMode.text,
               text: '---',
               loc: SourceLocation.range(a.loc, afterNext.loc),
             ),
@@ -717,8 +725,8 @@ class Parser {
           n -= 2;
         } else {
           group.replaceRange(i, i + 2, <ParseNode>[
-            TextOrdNode(
-              mode: Mode.text,
+            TextOrdParseNode(
+              mode: ParseMode.text,
               text: '--',
               loc: SourceLocation.range(a.loc, next.loc),
             ),
@@ -728,8 +736,8 @@ class Parser {
       }
       if ((v == "'" || v == '`') && next.text == v) {
         group.replaceRange(i, i + 2, <ParseNode>[
-          TextOrdNode(
-            mode: Mode.text,
+          TextOrdParseNode(
+            mode: ParseMode.text,
             text: v + v,
             loc: SourceLocation.range(a.loc, next.loc),
           ),
@@ -753,13 +761,13 @@ class Parser {
       }
       // Lexer's tokenRegex always produces matching first/last characters.
       if (arg.length < 2 || arg[0] != arg[arg.length - 1]) {
-        throw ParseError(
+        throw KatexParseException(
           r'\verb assertion failed -- '
           'please report what input caused this bug',
         );
       }
       arg = arg.substring(1, arg.length - 1); // remove first and last char
-      return VerbNode(mode: Mode.text, body: arg, star: star);
+      return VerbParseNode(mode: ParseMode.text, body: arg, star: star);
     }
 
     // Rewrite a precomposed accented character (e.g. "é") into its base letter
@@ -771,7 +779,7 @@ class Parser {
     if (text.isNotEmpty) {
       final decomposed = unicodeSymbols[text[0]];
       if (decomposed != null && Symbols.lookup(mode, text[0]) == null) {
-        if (mode == Mode.math) {
+        if (mode == ParseMode.math) {
           settings.reportNonstrict(
             'unicodeTextInMathMode',
             'Accented Unicode text character "${text[0]}" used in math mode',
@@ -801,8 +809,8 @@ class Parser {
       symbol = _symbolNode(group, text, loc);
     } else if (text.isNotEmpty && text.codeUnitAt(0) >= 0x80) {
       // Non-ASCII: render as text-mode textord (KaTeX behavior).
-      symbol = TextOrdNode(
-        mode: Mode.text,
+      symbol = TextOrdParseNode(
+        mode: ParseMode.text,
         text: text,
         loc: SourceLocation.range(nucleus.loc, nucleus.loc),
       );
@@ -818,9 +826,12 @@ class Parser {
         final accent = marks[i];
         final command = _unicodeAccentCommand(accent, mode);
         if (command == null) {
-          throw ParseError("Unknown accent ' $accent'", loc: nucleus.loc);
+          throw KatexParseException(
+            "Unknown accent ' $accent'",
+            loc: nucleus.loc,
+          );
         }
-        symbol = AccentNode(
+        symbol = AccentParseNode(
           mode: mode,
           loc: SourceLocation.range(nucleus.loc, nucleus.loc),
           label: command,
@@ -833,25 +844,29 @@ class Parser {
     return symbol;
   }
 
-  SymbolParseNode _symbolNode(Group group, String text, SourceLocation? loc) {
+  SymbolParseNode _symbolNode(
+    SymbolGroup group,
+    String text,
+    SourceLocation? loc,
+  ) {
     switch (group) {
-      case Group.bin:
-      case Group.rel:
-      case Group.open:
-      case Group.close:
-      case Group.punct:
-      case Group.inner:
-        return AtomNode(mode: mode, text: text, family: group, loc: loc);
-      case Group.mathord:
-        return MathOrdNode(mode: mode, text: text, loc: loc);
-      case Group.textord:
-        return TextOrdNode(mode: mode, text: text, loc: loc);
-      case Group.spacing:
-        return SpacingNode(mode: mode, text: text, loc: loc);
-      case Group.accent:
-        return AccentTokenNode(mode: mode, text: text, loc: loc);
-      case Group.op:
-        return OpTokenNode(mode: mode, text: text, loc: loc);
+      case SymbolGroup.bin:
+      case SymbolGroup.rel:
+      case SymbolGroup.open:
+      case SymbolGroup.close:
+      case SymbolGroup.punct:
+      case SymbolGroup.inner:
+        return AtomParseNode(mode: mode, text: text, family: group, loc: loc);
+      case SymbolGroup.mathord:
+        return MathOrdParseNode(mode: mode, text: text, loc: loc);
+      case SymbolGroup.textord:
+        return TextOrdParseNode(mode: mode, text: text, loc: loc);
+      case SymbolGroup.spacing:
+        return SpacingParseNode(mode: mode, text: text, loc: loc);
+      case SymbolGroup.accent:
+        return AccentTokenParseNode(mode: mode, text: text, loc: loc);
+      case SymbolGroup.op:
+        return OpTokenParseNode(mode: mode, text: text, loc: loc);
     }
   }
 
@@ -918,10 +933,10 @@ final RegExp _verbRegex = RegExp(r'^\\verb[^a-zA-Z]');
 /// while text mode always uses the text command (`\'`). Using the math command
 /// in text mode renders the wrong glyph — `\acute` there produced a literal
 /// backslash rather than an acute accent.
-String? _unicodeAccentCommand(String accent, Mode mode) {
+String? _unicodeAccentCommand(String accent, ParseMode mode) {
   final entry = unicodeAccents[accent];
   if (entry == null) {
     return null;
   }
-  return mode == Mode.math ? (entry.math ?? entry.text) : entry.text;
+  return mode == ParseMode.math ? (entry.math ?? entry.text) : entry.text;
 }

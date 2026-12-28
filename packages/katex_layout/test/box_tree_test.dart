@@ -53,7 +53,7 @@ void main() {
 
     test('fromCodepoint resolves metrics from the bundled font tables', () {
       // 'A' (0x41) exists in Main-Regular; confirm dimensions match the table.
-      final expected = getCharacterMetrics('A', 'Main-Regular', Mode.math);
+      final expected = getCharacterMetrics('A', 'Main-Regular', ParseMode.math);
       expect(expected, isNotNull);
 
       final glyph = GlyphNode.fromCodepoint(
@@ -92,7 +92,7 @@ void main() {
         ),
       );
 
-      final box = HBox([a, b]);
+      final box = HBoxNode([a, b]);
 
       expect(box.width, closeTo(0.9, tol)); // 0.5 + 0.4
       expect(box.height, closeTo(0.7, tol)); // max(0.7, 0.45)
@@ -116,7 +116,7 @@ void main() {
           width: 0.5,
         ),
       );
-      final box = HBox([a, kern, a]);
+      final box = HBoxNode([a, kern, a]);
       expect(box.width, closeTo(1.25, tol)); // 0.5 + 0.25 + 0.5
       expect(box.height, closeTo(0.7, tol));
       expect(box.depth, closeTo(0.0, tol));
@@ -144,7 +144,7 @@ void main() {
       final e0 = glyph(height: 0.7, depth: 0.2, width: 0.5);
       final e1 = glyph(height: 0.4, depth: 0.1, width: 0.3);
 
-      final vlist = VList(
+      final vlist = VListNode(
         positionType: VListPositionType.individualShift,
         children: [VListChild.elem(e0), VListChild.elem(e1, shift: -0.5)],
       );
@@ -165,7 +165,7 @@ void main() {
       final e0 = glyph(height: 0.5, depth: 0.1, width: 0.4);
       final e1 = glyph(height: 0.3, depth: 0, width: 0.6);
 
-      final vlist = VList(
+      final vlist = VListNode(
         positionType: VListPositionType.top,
         positionData: 0.5,
         children: [
@@ -186,7 +186,7 @@ void main() {
     test('firstBaseline aligns baseline with first child', () {
       final e0 = glyph(height: 0.6, depth: 0.15, width: 0.4);
 
-      final vlist = VList(
+      final vlist = VListNode(
         positionType: VListPositionType.firstBaseline,
         children: [VListChild.elem(e0)],
       );
@@ -267,9 +267,9 @@ void main() {
     for (final node in nodes) {
       final label = switch (node) {
         GlyphNode() => 'glyph',
-        HBox() => 'hbox',
+        HBoxNode() => 'hbox',
         KernNode() => 'kern',
-        VList() => 'vlist',
+        VListNode() => 'vlist',
         RuleNode() => 'rule',
         SpanNode() => 'span',
         SvgPathNode() => 'svg',
