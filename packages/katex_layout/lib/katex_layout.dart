@@ -3,7 +3,7 @@
 ///
 /// * [renderToSvg] returns a self-contained SVG.
 /// * [renderToBox] returns the layout, a tree of [BoxNode]s, for a backend of
-///   your own. The `flutter_katex` package paints it.
+///   your own. The `katex_widgets` package paints it.
 /// * [parseToNodes] and [renderNodesToBox] are the two halves of [renderToBox],
 ///   for tools that read or change the parse tree in between.
 library;

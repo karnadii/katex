@@ -4,7 +4,7 @@
 /// live renderers side by side for whatever the user types —
 /// **KaTeX JS** (`katex.render`), **katex Dart SVG** (client-side
 /// `renderToSvg` via [renderLeanScaledSvg] — `package:katex` is pure Dart and
-/// already in the `@client` bundle), and **flutter_katex** (a
+/// already in the `@client` bundle), and **katex_widgets** (a
 /// `FlutterEmbedView` hosting [mathCellWidget], rebuilt on each input).
 ///
 /// Input is debounced (~250 ms). Parse errors are caught per-renderer and shown
@@ -102,7 +102,7 @@ class Editor extends StatefulComponent {
         color: const Color('#333'),
         fontSize: 0.85.rem,
       ),
-      // Reveal-animation controls (flutter_katex cell only).
+      // Reveal-animation controls (katex_widgets cell only).
       css('.anim-controls').styles(
         display: Display.flex,
         margin: Margin.only(bottom: 16.px),
@@ -198,7 +198,7 @@ class Editor extends StatefulComponent {
   ];
 }
 
-/// The reveal-animation modes offered for the `flutter_katex` cell, as
+/// The reveal-animation modes offered for the `katex_widgets` cell, as
 /// `(MathAnimationMode name, human label)` pairs. The name string is threaded
 /// to the Flutter widget (see `MathCell.animation`).
 const List<({String name, String label})> _animationModes = [
@@ -212,7 +212,7 @@ class _EditorState extends State<Editor> {
   late String _tex = component.initialTex;
   bool _displayMode = true;
 
-  /// Selected reveal animation for the `flutter_katex` preview.
+  /// Selected reveal animation for the `katex_widgets` preview.
   String _animation = 'leftToRight';
 
   /// When true, the reveal is paced at one element per second (step mode).
@@ -350,9 +350,9 @@ class _EditorState extends State<Editor> {
           [.text('⚠ report issue with this input')],
         ),
       ]),
-      // Reveal-animation controls — apply to the flutter_katex cell only.
+      // Reveal-animation controls — apply to the katex_widgets cell only.
       div(classes: 'anim-controls', [
-        span(classes: 'anim-label', [.text('flutter_katex reveal:')]),
+        span(classes: 'anim-label', [.text('katex_widgets reveal:')]),
         div(classes: 'anim-segmented', [
           for (final m in _animationModes)
             button(

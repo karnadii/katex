@@ -39,7 +39,7 @@ void main() {
         // Flutter engine bootstrap (defines window._flutter). jaspr_flutter_embed
         // does NOT auto-inject this — it must be included explicitly, or every
         // FlutterEmbedView throws "Unexpected null value" (flutter!.loader! is
-        // null) and the flutter_katex column stays blank.
+        // null) and the katex_widgets column stays blank.
         script(src: 'flutter_bootstrap.js', async: true),
       ],
       styles: [

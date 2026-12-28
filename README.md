@@ -6,7 +6,7 @@ server, web), and as Flutter widgets.
 | Package                                    | What it is                                                            |
 | ------------------------------------------ | --------------------------------------------------------------------- |
 | [`katex_layout`](packages/katex_layout)    | Pure Dart: LaTeX → parse tree → box tree → SVG.                       |
-| [`flutter_katex`](packages/flutter_katex)  | Flutter widgets that paint the box tree.                              |
+| [`katex_widgets`](packages/katex_widgets)  | Flutter widgets that paint the box tree.                              |
 
 This is a fork of [orestesgaolin/katex](https://github.com/orestesgaolin/katex) by Dominik
 Roszkowski, published there as `katex_dart` and `katex`. The fork adds line breaking, text in every
@@ -42,7 +42,7 @@ community fork [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork)
 analog: like this project, **their TeX parser is a Dart port of KaTeX's parser**. The two diverge in
 _how they render_, which is the main reason this project exists.
 
-|                                   | flutter_math(\_fork)                                                                                                      | this project (`katex_layout` + `flutter_katex`)                                                                            |
+|                                   | flutter_math(\_fork)                                                                                                      | this project (`katex_layout` + `katex_widgets`)                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | TeX parser                        | KaTeX parser ported to Dart                                                                                               | KaTeX parser freshly ported to Dart                                                                                 |
 | Layout / rendering                | KaTeX layout reimplemented directly on Flutter **`RenderObject`s**                                                        | KaTeX layout ported to a **backend-agnostic box tree**, then SVG _or_ a Flutter painter                             |

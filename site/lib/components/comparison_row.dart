@@ -1,7 +1,7 @@
 /// One comparison row: TeX source + three live renders side by side —
-/// **KaTeX JS**, **katex Dart SVG**, and **flutter_katex**.
+/// **KaTeX JS**, **katex Dart SVG**, and **katex_widgets**.
 ///
-/// The `flutter_katex` cell is a `FlutterCell` — a `jaspr_flutter_embed`
+/// The `katex_widgets` cell is a `FlutterCell` — a `jaspr_flutter_embed`
 /// `FlutterEmbedView` hosting the `MathCell` widget. All cells share one Flutter
 /// engine (one embedded view each), which avoids the per-iframe WebGL-context
 /// exhaustion that blanked cells on click.
@@ -21,7 +21,7 @@ import 'math_metrics.dart';
 const int kRowMinHeight = 72;
 
 /// A four-cell comparison row for one [example]:
-/// `TeX source | KaTeX JS | katex Dart SVG | flutter_katex`.
+/// `TeX source | KaTeX JS | katex Dart SVG | katex_widgets`.
 class ComparisonRow extends StatelessComponent {
   const ComparisonRow(this.example, {super.key});
 
@@ -60,7 +60,7 @@ class ComparisonRow extends StatelessComponent {
       div(classes: 'cmp-cell', [
         DartSvg(example.tex, displayMode: example.displayMode),
       ]),
-      // Column 4: flutter_katex via jaspr_flutter_embed (one shared engine).
+      // Column 4: katex_widgets via jaspr_flutter_embed (one shared engine).
       // The view is pinned to the math's full pixel height (height + depth) via
       // ViewConstraints inside FlutterCell, so it isn't bottom-clipped.
       div(classes: 'cmp-cell flutter-cell', [

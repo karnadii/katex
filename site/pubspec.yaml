@@ -1,5 +1,5 @@
 name: site
-description: A three-way KaTeX comparison site (KaTeX JS / katex Dart SVG / flutter_katex).
+description: A three-way KaTeX comparison site (KaTeX JS / katex Dart SVG / katex_widgets).
 version: 0.0.1
 publish_to: none
 
@@ -14,8 +14,8 @@ dependencies:
   jaspr_router: ^0.8.2
   katex_layout:
     path: ../packages/katex_layout
-  flutter_katex:
-    path: ../packages/flutter_katex
+  katex_widgets:
+    path: ../packages/katex_widgets
   universal_web: ^1.1.1
 
 dev_dependencies:

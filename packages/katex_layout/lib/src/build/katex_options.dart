@@ -118,7 +118,7 @@ final class KatexOptions {
   ///
   /// **Units:** em, like everything else in the box tree — *not* pixels.
   /// Divide your pixel budget by the px-per-em you render at:
-  /// `maxWidth: availableWidthPx / fontSizePx`. (The `flutter_katex` widget's
+  /// `maxWidth: availableWidthPx / fontSizePx`. (The `katex_widgets` widget's
   /// `Math(softWrap: true)` does this conversion for you.)
   final double maxWidth;
 

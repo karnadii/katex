@@ -3,11 +3,13 @@
 A pure-Dart port of [KaTeX](https://katex.org). Parses LaTeX math into a backend-agnostic
 **box tree** and serializes it to SVG — with **no Flutter dependency**, so it runs in CLI,
 server, and web/SSR contexts. For a Flutter widget, see
-[`flutter_katex`](https://pub.dev/packages/flutter_katex).
+[`katex_widgets`](https://pub.dev/packages/katex_widgets).
 
 This is a fork of [`katex_dart`](https://pub.dev/packages/katex_dart) by Dominik Roszkowski. It
 adds automatic line breaking, text in every script a backend has a font for, `{CD}`, `\tag` and
 equation numbers, a public parse tree, and a typed API. See the [changelog](CHANGELOG.md).
+
+It is an independent fork, and not affiliated with the KaTeX project.
 
 ## Usage
 
@@ -78,7 +80,7 @@ dart run katex_layout --display "\int_0^1 x^2\,dx" -o integral.svg
 
 `Lexer → MacroExpander → Parser → parse-node AST → builders → box tree → SVG`. The box tree
 (`BoxNode`: `GlyphNode`, `HBox`, `VList`, `RuleNode`, `SpanNode`, `SvgPathNode`) is the primary
-public model — both the SVG serializer and the separate [`flutter_katex`](https://pub.dev/packages/flutter_katex)
+public model — both the SVG serializer and the separate [`katex_widgets`](https://pub.dev/packages/katex_widgets)
 Flutter painter are pure consumers of it. Box dimensions are verified against original KaTeX
 (pinned 0.17.0).
 

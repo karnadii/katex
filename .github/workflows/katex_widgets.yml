@@ -1,0 +1,31 @@
+name: katex_widgets
+
+on:
+  push:
+    paths:
+      - "packages/katex_widgets/**"
+      - "packages/katex_layout/**"
+      - ".github/workflows/katex_widgets.yml"
+  pull_request:
+    paths:
+      - "packages/katex_widgets/**"
+      - "packages/katex_layout/**"
+      - ".github/workflows/katex_widgets.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/katex_widgets
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.1
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test

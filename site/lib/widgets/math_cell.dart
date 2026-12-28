@@ -1,4 +1,4 @@
-/// The Flutter widget embedded in each comparison row's `flutter_katex` cell.
+/// The Flutter widget embedded in each comparison row's `katex_widgets` cell.
 ///
 /// Rendered by `jaspr_flutter_embed` (one engine, one view per cell) — see
 /// `lib/components/flutter_cell.dart`. Imported web-only via `@Import.onWeb`, so
@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:katex_layout/katex_layout.dart';
-import 'package:flutter_katex/flutter_katex.dart';
+import 'package:katex_widgets/katex_widgets.dart';
 
 class MathCell extends StatelessWidget {
   const MathCell({

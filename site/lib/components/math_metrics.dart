@@ -1,4 +1,4 @@
-/// Shared sizing for the `flutter_katex` cells.
+/// Shared sizing for the `katex_widgets` cells.
 ///
 /// The embedded Flutter view paints into a CanvasKit surface whose height is
 /// driven by the *content* Flutter lays out, anchored at the top of the view.

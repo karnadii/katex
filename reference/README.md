@@ -58,7 +58,7 @@ rewritten to load the bundled fonts from `node_modules/katex/dist/fonts/` direct
 rendering is offline and uses the exact KaTeX fonts, not a browser fallback.
 
 These PNGs are the golden images for the SVG pixel-diff tests (`packages/katex_layout`) and the
-Flutter `matchesGoldenFile` tests (`packages/flutter_katex`).
+Flutter `matchesGoldenFile` tests (`packages/katex_widgets`).
 
 ### `fixtures/metrics/<id>.json` — numeric ground truth
 

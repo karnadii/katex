@@ -1,4 +1,4 @@
-/// Column 4 — the `flutter_katex` render, embedded via `jaspr_flutter_embed`.
+/// Column 4 — the `katex_widgets` render, embedded via `jaspr_flutter_embed`.
 ///
 /// A `@client` island: the server renders a host placeholder, then on the client
 /// `FlutterEmbedView` mounts the [MathCell] Flutter widget into it. All cells
