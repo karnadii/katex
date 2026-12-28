@@ -124,7 +124,7 @@ T assertNodeType<T extends ParseNode>(ParseNode node, String label) {
 /// Marker for the symbol-token parse nodes that correspond to KaTeX symbol
 /// `Group`s (`atom`, `accent-token`, `mathord`, `op-token`, `spacing`,
 /// `textord`). Mirrors KaTeX's `SymbolParseNode`. All carry a [text].
-sealed class SymbolParseNode extends ParseNode {
+abstract final class SymbolParseNode extends ParseNode {
   const SymbolParseNode({required super.mode, required this.text, super.loc});
 
   /// The literal text/character of the symbol.
@@ -487,7 +487,7 @@ final class DelimsizingNode extends ParseNode {
 // ===========================================================================
 
 /// Shared base for the two accent node types.
-sealed class AccentBaseNode extends ParseNode {
+abstract final class AccentBaseNode extends ParseNode {
   const AccentBaseNode({
     required super.mode,
     required this.label,
