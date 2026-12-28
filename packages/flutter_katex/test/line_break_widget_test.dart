@@ -6,6 +6,10 @@ import 'package:flutter_katex/flutter_katex.dart';
 // and made entirely of top-level break opportunities.
 const String longTex = 'a + b + c + d + e + f + g + h = i + j + k + l + m + n';
 
+// The default size of the formulas below.
+Widget _sized(Widget child) =>
+    DefaultTextStyle(style: const TextStyle(fontSize: 20), child: child);
+
 // Pumps [child] under a loose `maxWidth: width` constraint — the shape a real
 // column/card imposes, and one the child may under-fill. (A tight
 // `SizedBox(width:)` would clamp the result and hide whether the math actually
@@ -21,7 +25,7 @@ Future<Size> pumpInWidth(
         alignment: Alignment.topLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width),
-          child: child,
+          child: _sized(child),
         ),
       ),
     ),
@@ -37,7 +41,10 @@ Future<Size> pumpUnbounded(WidgetTester tester, Widget child) async {
     MaterialApp(
       home: Align(
         alignment: Alignment.topLeft,
-        child: UnconstrainedBox(constrainedAxis: Axis.vertical, child: child),
+        child: UnconstrainedBox(
+          constrainedAxis: Axis.vertical,
+          child: _sized(child),
+        ),
       ),
     ),
   );

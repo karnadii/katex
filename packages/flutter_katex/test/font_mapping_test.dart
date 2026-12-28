@@ -1,7 +1,7 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_katex/flutter_katex.dart';
-import 'package:katex_layout/src/font/font_types.dart';
+import 'package:flutter_katex/src/font_mapping.dart';
+import 'package:katex_layout/katex_layout.dart';
 
 void main() {
   group('textStyleFor', () {

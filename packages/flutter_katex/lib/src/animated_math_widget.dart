@@ -1,44 +1,25 @@
-/// An animated variant of the [Math] widget that *reveals* a LaTeX formula
-/// over time — wiping it in from the left, from the right, or fading it in
-/// uniformly (see [MathAnimationMode]).
-///
-/// Like [Math] it is a pure consumer of the box tree produced by
-/// `package:katex` — it parses/builds once per `build`, then paints with
-/// [KatexBoxPainter]. The animation runs entirely in the painter (driven by an
-/// [Animation] wired as the painter's `repaint` listenable), so each frame is a
-/// repaint, not a rebuild, and the box tree is never re-parsed mid-animation.
-library;
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_katex/src/math_widget.dart' show Math, kDefaultMathFontSize;
+import 'package:flutter_katex/src/math_box_cache.dart';
+import 'package:flutter_katex/src/math_error.dart';
+import 'package:flutter_katex/src/math_view.dart';
 import 'package:flutter_katex/src/render/box_painter.dart';
-import 'package:flutter_katex/src/render/text_run_painter.dart';
 import 'package:katex_layout/katex_layout.dart';
 
-/// A widget that renders a LaTeX math [tex] string with a reveal animation.
+/// Shows a LaTeX formula piece by piece.
 ///
-/// Example:
 /// ```dart
-/// // Wipe in from the left over 700ms (the default).
 /// AnimatedMath(r'\int_0^1 x^2 \, dx')
-///
-/// // Fade the whole thing in.
 /// AnimatedMath(r'E = mc^2', mode: MathAnimationMode.fadeIn)
-///
-/// // Drive it yourself with an external controller (replays, scrubbing, …).
-/// AnimatedMath(r'a^2 + b^2 = c^2', controller: myController)
+/// AnimatedMath(r'a + b = c', stepDuration: Duration(milliseconds: 300))
 /// ```
 ///
-/// ## Playback
-///  * With no [controller], an internal [AnimationController] is created; it
-///    plays once on first build when [autoPlay] is `true`, and replays whenever
-///    [tex] or [mode] changes.
-///  * Pass a [controller] to drive playback yourself (loop, reverse, scrub). In
-///    that case [duration]/[autoPlay] are ignored and you own its lifecycle.
+/// It plays when it is first built, and again when [tex] or [mode] changes.
+/// Give it a [controller] to play, reverse or loop it yourself.
 ///
-/// Sizing, color, and error handling match [Math].
+/// All other parameters are those of `Math`.
 class AnimatedMath extends StatefulWidget {
-  /// Creates an [AnimatedMath] widget for the LaTeX source [tex].
+  /// Shows the formula [tex] piece by piece.
   const AnimatedMath(
     this.tex, {
     super.key,
@@ -48,278 +29,245 @@ class AnimatedMath extends StatefulWidget {
     this.curve = Curves.easeOutCubic,
     this.autoPlay = true,
     this.controller,
+    this.onCompleted,
     this.displayMode = false,
     this.fontSize,
     this.color,
-    this.onError,
+    this.options,
+    this.softWrap = false,
+    this.maxWidth,
+    this.minShrinkScale,
+    this.haloColor,
+    this.haloWidth = 3,
+    this.textScaler,
     this.throwOnError = false,
-    this.onCompleted,
-  });
+    this.onError,
+    this.cache,
+  }) : assert(
+         minShrinkScale == null || (minShrinkScale > 0 && minShrinkScale <= 1),
+         'minShrinkScale must be in (0, 1]',
+       );
 
-  /// The LaTeX math source to render (e.g. `r'\frac{a}{b}'`).
-  final String tex;
-
-  /// How the formula is revealed. Defaults to [MathAnimationMode.leftToRight].
+  /// How the formula appears.
   final MathAnimationMode mode;
 
-  /// Duration of the *whole* reveal when using the internal controller.
-  /// Ignored when [stepDuration] is set, or when an external [controller] is
-  /// supplied.
+  /// How long the whole animation takes. Not used with [stepDuration] or a
+  /// [controller].
   final Duration duration;
 
-  /// When set, the reveal is **paced one element per [stepDuration]** — the
-  /// total duration becomes `elementCount × stepDuration` and a linear curve is
-  /// used, so elements appear at a steady rate (e.g. `Duration(seconds: 1)` ⇒
-  /// one element per second). Overrides [duration] and [curve]. Has no effect
-  /// with [MathAnimationMode.fadeIn] (which fades the whole formula at once) or
-  /// an external [controller].
+  /// How long each letter or line takes, for a steady pace whatever the length
+  /// of the formula.
+  ///
+  /// Replaces [duration] and [curve]. Not used with a [controller].
   final Duration? stepDuration;
 
-  /// Easing applied to the reveal progress. Defaults to [Curves.easeOutCubic].
-  /// Ignored (forced linear) when [stepDuration] is set.
+  /// The easing of the whole animation. Not used with [stepDuration].
   final Curve curve;
 
-  /// Whether the internal controller plays automatically on first build and on
-  /// [tex]/[mode] changes. Ignored when an external [controller] is supplied.
+  /// Whether to play when the widget is first built and when [tex] or [mode]
+  /// changes. Not used with a [controller].
   final bool autoPlay;
 
-  /// An optional external controller (0 → 1) driving the reveal. When provided,
-  /// the caller owns its lifecycle and [duration]/[autoPlay] are ignored.
+  /// Plays the animation from 0 to 1, instead of the widget itself.
+  ///
+  /// You dispose it. A widget cannot change between having a controller and
+  /// having none; give it another key.
   final AnimationController? controller;
 
-  /// Display vs inline math, mirroring KaTeX's `displayMode`.
+  /// Called each time the animation completes.
+  final VoidCallback? onCompleted;
+
+  /// The LaTeX source, for example `r'\frac{a}{b}'`.
+  final String tex;
+
+  /// Whether to typeset as display math, on a line of its own, instead of as
+  /// inline math.
   final bool displayMode;
 
-  /// Base size in **logical pixels per em**. Defaults to
-  /// [kDefaultMathFontSize] when `null`.
+  /// The size of the formula in logical pixels per em, before [textScaler].
+  ///
+  /// Defaults to the font size of the surrounding [DefaultTextStyle].
   final double? fontSize;
 
-  /// The base text color. When `null`, the ambient [DefaultTextStyle] color is
-  /// used (falling back to opaque black).
+  /// The colour of everything the formula gives no colour of its own.
+  ///
+  /// Defaults to the colour of the surrounding [DefaultTextStyle].
   final Color? color;
 
-  /// Builder invoked to render a fallback when parsing/building throws and
-  /// [throwOnError] is `false`. When `null`, the raw [tex] is shown in KaTeX's
-  /// error red.
-  final Widget Function(BuildContext context, Object error)? onError;
+  /// Your macros, [KatexOptions.trust] and the other options of KaTeX.
+  ///
+  /// Its `displayMode`, `throwOnError` and `maxWidth` are not used: the widget
+  /// has its own.
+  final KatexOptions? options;
 
-  /// Whether to rethrow a parse/build error out of `build` (`false` by
-  /// default).
+  /// Whether to wrap a formula that is wider than the widget may be.
+  ///
+  /// It is broken after a top-level operator (`+`, `\times`), after a top-level
+  /// relation (`=`, `<`) or at `\allowbreak`, and nowhere else: a wide fraction
+  /// overflows. Has no effect where the width is unbounded, as in a [Row].
+  final bool softWrap;
+
+  /// The width in logical pixels to wrap at, instead of the one the parent
+  /// allows. Wraps also without [softWrap].
+  final double? maxWidth;
+
+  /// How far a formula that is still too wide after wrapping may shrink, as a
+  /// fraction of its size. `null` never shrinks it.
+  ///
+  /// If it would have to be smaller than this, it keeps its size and overflows,
+  /// so you can let the user scroll. Needs a width to fit: [maxWidth], or
+  /// [softWrap] where the width is bounded.
+  final double? minShrinkScale;
+
+  /// The colour of an outline behind the formula, which keeps it readable on
+  /// top of a picture or a curve. `null` draws none.
+  final Color? haloColor;
+
+  /// The width of the outline in logical pixels.
+  final double haloWidth;
+
+  /// How the text size setting of the user changes [fontSize].
+  ///
+  /// Defaults to that of the surrounding [MediaQuery], as for [Text].
+  final TextScaler? textScaler;
+
+  /// Whether to throw while building if [tex] is not valid.
+  ///
+  /// Without it, source that cannot be parsed is shown by [onError], and an
+  /// unknown command is red among the rest of the formula.
   final bool throwOnError;
 
-  /// Called once each time the reveal animation completes (reaches 1.0). Useful
-  /// for chaining reveals or kicking off follow-on work.
-  final VoidCallback? onCompleted;
+  /// Builds what to show instead of source that cannot be parsed.
+  ///
+  /// Defaults to the source itself, in red.
+  final MathErrorBuilder? onError;
+
+  /// Where the layout is kept. Defaults to [MathBoxCache.shared].
+  final MathBoxCache? cache;
 
   @override
   State<AnimatedMath> createState() => _AnimatedMathState();
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties
+      ..add(StringProperty('tex', tex))
+      ..add(DiagnosticsProperty<MathAnimationMode>('mode', mode));
+  }
 }
 
 class _AnimatedMathState extends State<AnimatedMath>
     with SingleTickerProviderStateMixin {
-  /// The controller we created ourselves, or `null` when the caller supplied
-  /// one via [AnimatedMath.controller].
-  AnimationController? _internal;
+  /// The controller of this widget, unless it was given one.
+  AnimationController? _own;
+  late CurvedAnimation _progress;
+  bool _hasStarted = false;
 
-  /// The curve-shaped progress fed to the painter.
-  late CurvedAnimation _curved;
-
-  /// The parsed box tree (cached so a step-paced reveal can size its duration
-  /// from the element count without re-parsing each build), or `null` if the
-  /// last parse failed.
-  BoxNode? _box;
-
-  /// The error from the last failed parse, shown via [_buildError].
-  Object? _error;
-
-  /// Number of individually-revealable elements in [_box] (for step pacing).
-  int _leafCount = 0;
-
-  AnimationController get _controller => widget.controller ?? _internal!;
-
-  /// The reveal curve — forced linear under [AnimatedMath.stepDuration] so each
-  /// element gets an equal real-time slice.
-  Curve get _curve =>
-      widget.stepDuration != null ? Curves.linear : widget.curve;
+  AnimationController get _controller => widget.controller ?? _own!;
 
   @override
   void initState() {
     super.initState();
-    _parse();
-    PaintingBinding.instance.systemFonts.addListener(_handleFontsChanged);
-    if (widget.controller == null) {
-      _internal = AnimationController(vsync: this, duration: _totalDuration());
-    }
-    _curved = CurvedAnimation(parent: _controller, curve: _curve);
-    _controller.addStatusListener(_handleStatus);
-    if (_internal != null && widget.autoPlay) {
-      _internal!.forward(from: 0);
-    }
+    if (widget.controller == null) _own = AnimationController(vsync: this);
+    _listen();
   }
 
-  /// (Re)parses [AnimatedMath.tex] into [_box] (or records [_error]) and counts
-  /// its revealable elements.
-  void _parse() {
-    try {
-      final box = renderToBox(
-        widget.tex,
-        options: KatexOptions(
-          displayMode: widget.displayMode,
-          color: _toCssColor(widget.color),
-          throwOnError: widget.throwOnError,
-          measureTextRun: flutterTextRunMeasurer,
-        ),
-      );
-      _box = box;
-      _error = null;
-      _leafCount = countRevealableLeaves(box);
-    } on Object catch (error) {
-      _box = null;
-      _error = error;
-      _leafCount = 0;
-    }
-  }
-
-  /// Text runs are measured with the platform's fonts, so lay out again.
-  void _handleFontsChanged() => setState(_parse);
-
-  /// Total reveal duration for the internal controller: `N × stepDuration`
-  /// when step-paced (one element per step), else [AnimatedMath.duration].
-  Duration _totalDuration() {
-    final step = widget.stepDuration;
-    if (step == null) {
-      return widget.duration;
-    }
-    final n = _leafCount < 1 ? 1 : _leafCount;
-    return step * n;
-  }
-
-  /// Restart the internal controller's reveal with an up-to-date duration.
-  void _play() {
-    final internal = _internal;
-    if (internal == null) {
-      return;
-    }
-    internal
-      ..duration = _totalDuration()
-      ..forward(from: 0);
-  }
-
-  void _handleStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) {
-      widget.onCompleted?.call();
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The number of pieces depends on the context, so not in initState.
+    if (_hasStarted) return;
+    _hasStarted = true;
+    _own?.duration = _duration;
+    if (widget.autoPlay) _own?.forward(from: 0);
   }
 
   @override
   void didUpdateWidget(AnimatedMath oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    // We don't support swapping between an external and an internal controller
-    // after creation; that would require disposing/re-creating state.
     assert(
       (oldWidget.controller == null) == (widget.controller == null),
-      'AnimatedMath: switching between an external and internal controller is '
-      'not supported. Use a key to force a fresh widget instead.',
+      'AnimatedMath cannot change between having a controller and having none. '
+      'Give it another key.',
     );
-
-    if (!identical(oldWidget.controller, widget.controller)) {
-      oldWidget.controller?.removeStatusListener(_handleStatus);
-      widget.controller?.addStatusListener(_handleStatus);
+    final oldController = oldWidget.controller ?? _own!;
+    if (oldController != _controller || _curveOf(oldWidget) != _curve) {
+      oldController.removeStatusListener(_handleStatus);
+      _progress.dispose();
+      _listen();
     }
-
-    // Re-parse (and recount) when anything baked into the box tree changes.
-    final boxChanged =
-        widget.tex != oldWidget.tex ||
-        widget.displayMode != oldWidget.displayMode ||
-        widget.color != oldWidget.color ||
-        widget.throwOnError != oldWidget.throwOnError;
-    if (boxChanged) {
-      _parse();
-    }
-    if (_curve !=
-        (oldWidget.stepDuration != null ? Curves.linear : oldWidget.curve)) {
-      _curved.dispose();
-      _curved = CurvedAnimation(parent: _controller, curve: _curve);
-    }
-
-    // Replay when the content, direction, or pacing changes (internal
-    // controller only — an external controller is the caller's to drive).
-    final replay =
-        boxChanged ||
-        widget.mode != oldWidget.mode ||
-        widget.stepDuration != oldWidget.stepDuration ||
-        widget.duration != oldWidget.duration;
-    if (_internal != null) {
-      if (widget.autoPlay && replay) {
-        _play();
-      } else if (replay) {
-        // Not auto-playing: keep the controller's duration current for the
-        // next manual play.
-        _internal!.duration = _totalDuration();
-      }
-    }
+    _own?.duration = _duration;
+    final isOther =
+        oldWidget.tex != widget.tex || oldWidget.mode != widget.mode;
+    if (isOther && widget.autoPlay) _own?.forward(from: 0);
   }
 
   @override
   void dispose() {
-    PaintingBinding.instance.systemFonts.removeListener(_handleFontsChanged);
     _controller.removeStatusListener(_handleStatus);
-    _curved.dispose();
-    _internal?.dispose();
+    _progress.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
+  void _listen() {
+    _progress = CurvedAnimation(parent: _controller, curve: _curve);
+    _controller.addStatusListener(_handleStatus);
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) widget.onCompleted?.call();
+  }
+
+  Curve get _curve => _curveOf(widget);
+
+  /// Every piece takes the same time under a `stepDuration`.
+  static Curve _curveOf(AnimatedMath widget) =>
+      widget.stepDuration == null ? widget.curve : Curves.linear;
+
+  Duration get _duration {
+    final step = widget.stepDuration;
+    return step == null ? widget.duration : step * _countPieces();
+  }
+
+  /// How many pieces of the formula appear one after another.
+  int _countPieces() {
+    if (widget.mode == MathAnimationMode.fadeIn) return 1;
+    try {
+      final box = MathSource.of(
+        context,
+        widget.tex,
+        displayMode: widget.displayMode,
+        throwOnError: widget.throwOnError,
+        options: widget.options,
+        cache: widget.cache,
+      ).layOut();
+      final count = countRevealableLeaves(box);
+      return count < 1 ? 1 : count;
+    } on Object {
+      // The build shows the error or throws it.
+      return 1;
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final baseColor =
-        widget.color ??
-        DefaultTextStyle.of(context).style.color ??
-        const Color(0xFF000000);
-    final fontSizePx = widget.fontSize ?? kDefaultMathFontSize;
-
-    final box = _box;
-    if (box == null) {
-      final error = _error ?? StateError('no rendered box');
-      if (widget.throwOnError) {
-        // Re-surface the stored parse error (mirrors the old `rethrow`).
-        // ignore: only_throw_errors
-        throw error;
-      }
-      return _buildError(context, error);
-    }
-
-    final size = boxSizePxPadded(box, fontSizePx);
-    return SizedBox.fromSize(
-      size: size,
-      child: CustomPaint(
-        size: size,
-        painter: KatexBoxPainter(
-          box,
-          fontSize: fontSizePx,
-          color: baseColor,
-          inkPadEm: kInkOverflowPadEm,
-          animationMode: widget.mode,
-          progress: _curved,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildError(BuildContext context, Object error) {
-    if (widget.onError != null) {
-      return widget.onError!(context, error);
-    }
-    return Text(widget.tex, style: const TextStyle(color: Color(0xFFCC0000)));
-  }
-
-  /// Converts a Flutter [Color] to the `#rrggbb` CSS string [KatexOptions]
-  /// expects, or `null` when no color is set.
-  static String? _toCssColor(Color? color) {
-    if (color == null) {
-      return null;
-    }
-    final rgb = color.toARGB32() & 0x00FFFFFF;
-    return '#${rgb.toRadixString(16).padLeft(6, '0')}';
-  }
+  Widget build(BuildContext context) => MathView(
+    widget.tex,
+    displayMode: widget.displayMode,
+    fontSize: widget.fontSize,
+    color: widget.color,
+    options: widget.options,
+    softWrap: widget.softWrap,
+    maxWidth: widget.maxWidth,
+    minShrinkScale: widget.minShrinkScale,
+    haloColor: widget.haloColor,
+    haloWidth: widget.haloWidth,
+    textScaler: widget.textScaler,
+    throwOnError: widget.throwOnError,
+    onError: widget.onError,
+    cache: widget.cache,
+    animationMode: widget.mode,
+    progress: _progress,
+  );
 }

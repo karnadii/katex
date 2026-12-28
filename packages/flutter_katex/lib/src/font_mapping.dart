@@ -7,11 +7,7 @@
 library;
 
 import 'package:flutter/painting.dart';
-// The box tree's font model. `KatexFont`/`KatexFontVariant` are referenced by
-// the public box tree (GlyphNode) but not re-exported from the katex barrel,
-// so import the source library directly.
-// ignore: implementation_imports
-import 'package:katex_layout/src/font/font_types.dart';
+import 'package:katex_layout/katex_layout.dart' show KatexFont;
 
 /// The name of this package, used so Flutter resolves the bundled fonts
 /// declared under `flutter: fonts:` in this package's `pubspec.yaml`.

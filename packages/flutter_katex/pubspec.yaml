@@ -1,7 +1,7 @@
 name: flutter_katex
-description: A Flutter widget that renders LaTeX math by painting the backend-agnostic box tree from the pure-Dart katex_layout package. KaTeX in Flutter.
+description: LaTeX math widgets for Flutter with the layout and fonts of KaTeX. Native painting, line breaking, inline math, animation and text in every script.
 version: 0.1.0
-repository: https://github.com/karnadii/katex/tree/main/packages/katex
+repository: https://github.com/karnadii/katex/tree/main/packages/flutter_katex
 homepage: https://github.com/karnadii/katex
 issue_tracker: https://github.com/karnadii/katex/issues
 topics:

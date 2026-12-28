@@ -1,19 +1,54 @@
 # Changelog
 
-## Unreleased (fork `main`)
+`flutter_katex` is a fork of
+[`katex`](https://github.com/orestesgaolin/katex) 1.0.0, the Flutter package. Its
+versions start again at 0.1.0; the history before the fork is at the end of this
+file.
 
-- Text in other scripts is shaped as whole words and takes its real width. The
-  letters KaTeX has come from its fonts, the others from
-  `katexTextRunFontFamilies`, then the serif fonts of KaTeX's stylesheet, then
-  the platform. `AnimatedMath` and `mathSpan` measure such text too, and `Math`
-  and `AnimatedMath` lay it out again when a font arrives later, as on the web.
-- `Math` gains `haloColor`, `haloWidth`, `minShrinkScale` and `cache`, and
-  paints with a semantics label of the source.
-- `MathBoxCache` replaces the global render cache: injectable, LRU, keyed on
-  `(tex, KatexOptions)`.
-- The halo pass is an explicit paint parameter, not painter state.
-- Removed the RaTeX-compatible surface (`KaTeXWidget`, `KaTeXEngine`,
-  `KaTeXDisplayList`, `KaTeXException`, `initKaTeX`, `kaTeXRenderCache`).
+## 0.1.0
+
+The first release of the fork.
+
+Changed since `katex` 1.0.0, breaking:
+
+- The package is `flutter_katex`, and its library is
+  `package:flutter_katex/flutter_katex.dart`.
+- `Math`, `AnimatedMath` and `mathSpan` take the same parameters and behave the
+  same.
+- The default size is that of the surrounding `DefaultTextStyle`. It was 20 for
+  `Math` and 16 for `mathSpan`.
+- Formulas follow the text size setting of the user. Pass
+  `textScaler: TextScaler.noScaling` to keep them as they were.
+- `onError` is a `MathErrorBuilder` everywhere: it gets the context and
+  `MathErrorDetails`, with the source and the error.
+- An unknown command in a `mathSpan` is red among the rest of the formula, as in
+  `Math`. It made the whole formula an error.
+- `MathAnimationMode` is a class with constants, so a later release can add to
+  it. A `switch` over it needs a `_` case.
+- The library exports less: only what is documented.
+
+Added:
+
+- `softWrap` and `maxWidth` wrap a long formula where TeX allows a break, and
+  `minShrinkScale` shrinks one that is still too wide.
+- `haloColor` and `haloWidth` draw an outline behind the formula.
+- `options` takes macros, `trust` and the other `KatexOptions`.
+- Text in every script, shaped as whole words at its real width. Letters the
+  KaTeX fonts lack come from the `fontFamilyFallback` of the surrounding text
+  style, then from the serif fonts of KaTeX's stylesheet, then from the platform.
+  A formula is laid out again when a font arrives later, as on the web.
+- `MathBoxCache` keeps layouts, by formula and options, and can be yours.
+- Formulas have a label for screen readers.
+
+Fixed:
+
+- Formulas have an intrinsic size, so they work in an `IntrinsicWidth`, a dialog
+  or a `Table`, also with `softWrap` and in a paragraph.
+- `Math` and `AnimatedMath` line up with text in a `Row` that aligns on the
+  baseline.
+- `AnimatedMath` does not play again when only its colour or size changes.
+
+# Before the fork: `katex`
 
 ## 1.0.0
 

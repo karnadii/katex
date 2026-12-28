@@ -47,9 +47,11 @@ Added:
 - `TextRunNode.font` is the KaTeX font for the letters it has, and
   `TextRunNode.sources` ties parts of the run to their `\htmlId`.
   `StyledTextRunMeasurer` is a `TextRunMeasurer` that is told the font.
-- Automatic line breaking (`KatexOptions.maxWidth`), `{CD}`, `\tag`, automatic equation numbers, `gather`,
-  `equation`, `smallmatrix`, `\oiint`/`\oiiint`, stacked single-arrow
-  delimiters, and the accent, `\c`, `\phantom` and astral-glyph fixes.
+- Automatic line breaking (`KatexOptions.maxWidth`), contributed by MELLATI
+  Fatah, who also started the support for other scripts.
+- `{CD}`, `\tag`, automatic equation numbers, `gather`, `equation`,
+  `smallmatrix`, `\oiint`, `\oiiint` and stacked single-arrow delimiters, and
+  fixes for accents, `\c`, `\phantom` and characters outside the basic plane.
 - `KatexOptions.preserveInlineTags` keeps inline `\tag` input loadable for
   lossless editors instead of throwing; the default still matches KaTeX.
 - `SpanNode.sourceId` (from `\htmlId`) and the public `parseToNodes` /

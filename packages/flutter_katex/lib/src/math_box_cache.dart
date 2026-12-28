@@ -1,89 +1,115 @@
-/// A bounded cache of laid-out box trees, keyed by formula and options.
-///
-/// Parsing and building a box tree is the expensive part of showing a
-/// formula; painting it is cheap. A host that repaints the same formula on
-/// every rebuild (a note-taking list, say) therefore wants the tree kept.
-///
-/// The cache is an ordinary object, not a global: a host creates one per
-/// scope it wants to bound (a document, a screen), passes it to [Math], and drops it with that scope. [MathBoxCache.shared] is the
-/// default for callers that do not care.
-///
-/// The key is the formula plus the whole [KatexOptions], so two renders that
-/// differ in any layout-relevant input (display mode, width budget, macros,
-/// equation counter) never share an entry. Colour is deliberately **not**
-/// baked into the options the widgets pass, so recolouring a formula stays a
-/// cache hit.
+/// A bounded cache of laid-out formulas.
 library;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_katex/src/render/text_run_painter.dart';
 import 'package:katex_layout/katex_layout.dart';
 
-import 'render/text_run_painter.dart';
-
-/// Builds the [KatexOptions] the Flutter widgets render with.
+/// A cache of laid-out formulas that drops the least recently used one.
 ///
-/// Text runs are measured with the same `TextPainter` that paints
-/// them, so the box tree reserves exactly the space they occupy.
-/// [maxWidthEm] is the line-breaking budget in em; `null` never wraps.
-/// [throwOnError] defaults to `false`, like [Math], so a cache warmed with the
-/// defaults is hit by a default [Math].
-KatexOptions flutterKatexOptions({
-  bool displayMode = false,
-  bool throwOnError = false,
-  double? maxWidthEm,
-}) => KatexOptions(
-  displayMode: displayMode,
-  throwOnError: throwOnError,
-  maxWidth: maxWidthEm ?? double.infinity,
-  measureTextRun: flutterTextRunMeasurer,
-);
-
-/// A least-recently-used cache of box trees, keyed on `(tex, options)`.
-class MathBoxCache {
-  /// Creates a cache holding at most [maxEntries] trees.
+/// Parsing a formula and laying it out is the expensive part of showing it;
+/// painting is cheap. The widgets use [MathBoxCache.shared] unless you give them
+/// a cache of your own, for example one that lives as long as a document.
+///
+/// An entry is found by the formula and everything that affects its layout.
+/// Colour and font size do not, so changing them costs no new layout.
+final class MathBoxCache {
+  /// Creates a cache holding at most [maxEntries] formulas.
   MathBoxCache({this.maxEntries = 64})
     : assert(maxEntries > 0, 'maxEntries must be positive');
 
-  /// The process-wide cache used when a caller passes none.
+  /// The cache of every widget that is given none.
   static final MathBoxCache shared = MathBoxCache();
 
-  /// The most trees this cache keeps before evicting the least recently used.
+  /// The most formulas this cache keeps.
   final int maxEntries;
 
   // A LinkedHashMap, so the first key is always the least recently used.
-  final Map<_Key, BoxNode> _entries = <_Key, BoxNode>{};
+  final Map<_Key, _Entry> _entries = <_Key, _Entry>{};
 
-  /// The number of trees currently held.
+  /// The number of formulas in the cache.
   int get length => _entries.length;
 
-  /// Returns the box tree for [tex] under [options], building it on a miss.
+  /// The layout of [tex] under [options], built if it is not in the cache.
   ///
-  /// With `throwOnError: true`, throws [ParseError] when [tex] cannot be parsed
-  /// and caches nothing. With `false`, a parse failure builds KaTeX's red
-  /// error box, which is cached like any other tree.
+  /// Invalid input is treated as in `renderToBox`: with
+  /// [KatexOptions.throwOnError], which is the default, it throws a
+  /// [ParseError], and without it the result shows the source in red.
   ///
-  /// The key also covers [katexTextRunFontFamilies] and changes of the
-  /// platform's fonts, since text runs are measured with them.
-  BoxNode resolve(String tex, KatexOptions options) {
-    final key = _Key(tex, options, katexTextRunFontFamilies, fontChanges);
+  /// Text in scripts the KaTeX fonts lack is measured with the fonts Flutter
+  /// paints it in, [fontFamilyFallback] first. Set
+  /// [KatexOptions.measureTextRun] to measure it yourself.
+  ///
+  /// To fill the cache before a widget is built, pass what the widget will use:
+  ///
+  /// ```dart
+  /// cache.resolve(
+  ///   r'\frac{a}{b}',
+  ///   options: const KatexOptions(throwOnError: false),
+  /// );
+  /// ```
+  BoxNode resolve(
+    String tex, {
+    KatexOptions options = const KatexOptions(),
+    List<String> fontFamilyFallback = const <String>[],
+  }) => _lookUp(tex, options, fontFamilyFallback).box;
+
+  /// Drops every formula.
+  void clear() => _entries.clear();
+
+  _Entry _lookUp(
+    String tex,
+    KatexOptions options,
+    List<String> fontFamilyFallback,
+  ) {
+    final key = _Key(tex, options, fontFamilyFallback, fontChanges);
     final hit = _entries.remove(key);
-    if (hit != null) {
-      _entries[key] = hit;
-      return hit;
-    }
-    final box = renderToBox(tex, options: options);
-    // Store under a snapshot, so a caller mutating its macros map afterwards
-    // cannot corrupt the key this entry hashed under.
-    _entries[key.snapshot()] = box;
-    if (_entries.length > maxEntries) {
-      _entries.remove(_entries.keys.first);
-    }
-    return box;
+    if (hit != null) return _entries[key] = hit;
+    final entry = _build(
+      tex,
+      identical(options.measureTextRun, defaultTextRunMeasurer)
+          ? options.copyWith(
+              measureTextRun: flutterTextRunMeasurer(
+                fontFamilyFallback: fontFamilyFallback,
+              ),
+            )
+          : options,
+    );
+    _entries[key.snapshot()] = entry;
+    if (_entries.length > maxEntries) _entries.remove(_entries.keys.first);
+    return entry;
   }
 
-  /// Drops every cached tree.
-  void clear() => _entries.clear();
+  static _Entry _build(String tex, KatexOptions options) {
+    try {
+      final nodes = parseToNodes(tex, options: options);
+      return (box: renderNodesToBox(nodes, options: options), error: null);
+    } on ParseError catch (error) {
+      if (options.throwOnError) rethrow;
+      return (box: renderToBox(tex, options: options), error: error);
+    }
+  }
 }
 
+/// What the widgets need from [MathBoxCache] beyond its API. Not exported.
+extension MathBoxCacheInternals on MathBoxCache {
+  /// [MathBoxCache.resolve], but throws the [ParseError] of a [tex] that cannot
+  /// be parsed whatever the [options] say, for a caller that shows it itself.
+  BoxNode resolveOrThrow(
+    String tex, {
+    required KatexOptions options,
+    required List<String> fontFamilyFallback,
+  }) {
+    final entry = _lookUp(tex, options, fontFamilyFallback);
+    if (entry.error case final error?) throw error;
+    return entry.box;
+  }
+}
+
+/// A layout, and the reason if it only shows the source of a formula.
+typedef _Entry = ({BoxNode box, ParseError? error});
+
+@immutable
 class _Key {
   const _Key(this.tex, this.options, this.fontFamilies, this.fontChanges);
 
@@ -92,14 +118,13 @@ class _Key {
   final List<String> fontFamilies;
   final int fontChanges;
 
+  /// A copy that does not change if the caller changes its map or list.
   _Key snapshot() {
     final macros = options.macros;
     return _Key(
       tex,
-      macros == null
-          ? options
-          : options.copyWith(macros: Map<String, Object?>.of(macros)),
-      List<String>.of(fontFamilies),
+      macros == null ? options : options.copyWith(macros: Map.of(macros)),
+      List.of(fontFamilies),
       fontChanges,
     );
   }
@@ -110,17 +135,9 @@ class _Key {
       tex == other.tex &&
       options == other.options &&
       fontChanges == other.fontChanges &&
-      _listEquals(fontFamilies, other.fontFamilies);
+      listEquals(fontFamilies, other.fontFamilies);
 
   @override
   int get hashCode =>
       Object.hash(tex, options, Object.hashAll(fontFamilies), fontChanges);
-
-  static bool _listEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
 }

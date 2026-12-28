@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_katex/flutter_katex.dart';
-import 'package:katex_example/main.dart';
+import 'package:flutter_katex_example/main.dart';
 
 void main() {
   testWidgets('gallery app pumps without throwing', (tester) async {

@@ -26,7 +26,7 @@ class MathCell extends StatelessWidget {
 
   /// The reveal animation to play, as a [MathAnimationMode] name
   /// (`'none'`, `'leftToRight'`, `'rightToLeft'`, `'fadeIn'`). Passed as a
-  /// string so the Jaspr server prerender never references the Flutter enum.
+  /// string so the Jaspr server prerender never references the Flutter class.
   ///
   /// When not `'none'` the cell renders with [AnimatedMath] (a live paint that
   /// animates on mount); otherwise it uses the crisp oversampled still image.
@@ -128,7 +128,7 @@ class MathCell extends StatelessWidget {
   }
 
   /// Maps a [MathAnimationMode] name (passed from the Jaspr layer as a string)
-  /// to the enum, defaulting to [MathAnimationMode.none] for unknown values.
+  /// to the constant, defaulting to [MathAnimationMode.none] for unknown values.
   static MathAnimationMode _animationMode(String name) {
     switch (name) {
       case 'leftToRight':
@@ -244,7 +244,11 @@ class _OversampledMathState extends State<_OversampledMath> {
     // on every side so the offscreen raster doesn't clip glyph/SVG ink that
     // overflows the metric box (bold-glyph overshoot, brace SVG, deep \cfrac
     // denominators). Mirrors the SVG serializer's content pad.
-    final display = boxSizePxPadded(box, widget.fontSize);
+    final display = KatexBoxPainter(
+      box,
+      fontSize: widget.fontSize,
+      inkPadEm: kInkOverflowPadEm,
+    ).size;
     if (display.width <= 0 || display.height <= 0) {
       _error = null;
       _image?.dispose();
@@ -258,12 +262,13 @@ class _OversampledMathState extends State<_OversampledMath> {
     final scale = _OversampledMath.oversample;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    KatexBoxPainter(
+    final painter = KatexBoxPainter(
       box,
       fontSize: widget.fontSize * scale,
       color: const Color(0xFF000000),
       inkPadEm: kInkOverflowPadEm,
-    ).paint(canvas, boxSizePxPadded(box, widget.fontSize * scale));
+    );
+    painter.paint(canvas, painter.size);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(
       (display.width * scale).ceil(),

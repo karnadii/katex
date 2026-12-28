@@ -5,7 +5,7 @@
 ///
 /// Flutter can do better. [flutterTextRunMeasurer] measures the run with the
 /// same `TextPainter` configuration [buildTextRunPainter] later paints it with,
-/// so the reserved box matches the ink. The `Math` widget installs it via
+/// so the reserved box matches the ink. `MathBoxCache` installs it via
 /// `KatexOptions.measureTextRun`.
 library;
 
@@ -21,23 +21,6 @@ import 'package:katex_layout/katex_layout.dart';
 /// of `TextPainter` rounding its width up to a whole pixel; the metrics are
 /// scaled back to em by dividing by this.
 const double _measureFontSizePx = 1000;
-
-/// Font families to try for the letters the KaTeX fonts lack, most preferred
-/// first.
-///
-/// Empty by default, which leaves the choice to KaTeX's own font list and then
-/// to the platform's font fallback — the right behavior on a real device, where
-/// the system ships faces for most scripts.
-///
-/// Set this when that is not good enough: to pin a specific typeface, to bundle
-/// a font with the app for a script the device lacks or for consistent
-/// rendering across platforms, or to make runs render under `flutter_test`,
-/// which has no system fallback at all and otherwise draws tofu.
-///
-/// ```dart
-/// katexTextRunFontFamilies = ['Noto Naskh Arabic', 'Amiri'];
-/// ```
-List<String> katexTextRunFontFamilies = <String>[];
 
 /// How often the fonts of the platform have changed since [watchFontChanges].
 ///
@@ -67,13 +50,14 @@ const List<String> _serifFamilies = ['Times New Roman', 'serif'];
 /// flat [color]; the halo pass uses it to stroke the run.
 ///
 /// The letters KaTeX has come from [font], the others from
-/// [katexTextRunFontFamilies] or the platform.
+/// [fontFamilyFallback], then the platform.
 TextPainter buildTextRunPainter(
   String text,
   double fontSizePx, {
   Color color = const Color(0xFF000000),
   bool rtl = false,
   Paint? foreground,
+  List<String> fontFamilyFallback = const <String>[],
   KatexFont font = const KatexFont(
     KatexFontFamily.main,
     KatexFontVariant.regular,
@@ -99,7 +83,7 @@ TextPainter buildTextRunPainter(
         fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
         fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
         fontFamilyFallback: [
-          ...katexTextRunFontFamilies,
+          ...fontFamilyFallback,
           if (font.family == KatexFontFamily.main) ..._serifFamilies,
         ],
       ),
@@ -109,19 +93,44 @@ TextPainter buildTextRunPainter(
   )..layout();
 }
 
+/// A measurer for text drawn by `KatexBoxPainter` with the same
+/// [fontFamilyFallback].
+///
+/// Pass it as [KatexOptions.measureTextRun] when you lay out a formula for the
+/// painter yourself. The widgets and `MathBoxCache` do so already.
+///
+/// ```dart
+/// final box = renderToBox(
+///   r'\text{สวัสดี}',
+///   options: KatexOptions(measureTextRun: flutterTextRunMeasurer()),
+/// );
+/// ```
+StyledTextRunMeasurer flutterTextRunMeasurer({
+  List<String> fontFamilyFallback = const <String>[],
+}) =>
+    (String text, {KatexFont? font}) => _measure(
+      text,
+      font ?? const KatexFont(KatexFontFamily.main, KatexFontVariant.regular),
+      fontFamilyFallback,
+    );
+
 /// Measures [text] by shaping it exactly as it will be painted.
 ///
 /// Only the width is measured. A `TextPainter` knows the line height of a font
 /// but not how tall the letters are, and fonts for scripts with stacked marks
 /// have lines of up to twice their letters. The height and depth therefore come
 /// from [defaultTextRunMeasurer].
-TextRunMetrics flutterTextRunMeasurer(String text, {KatexFont? font}) {
+TextRunMetrics _measure(
+  String text,
+  KatexFont font,
+  List<String> fontFamilyFallback,
+) {
   final tp = buildTextRunPainter(
     text,
     _measureFontSizePx,
     rtl: text.runes.any(isRtl),
-    font:
-        font ?? const KatexFont(KatexFontFamily.main, KatexFontVariant.regular),
+    fontFamilyFallback: fontFamilyFallback,
+    font: font,
   );
   final estimate = defaultTextRunMeasurer(text);
   final ascent =

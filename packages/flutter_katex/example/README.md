@@ -1,4 +1,4 @@
-# katex_example
+# flutter_katex_example
 
 A runnable gallery demo for the [`flutter_katex`](https://pub.dev/packages/flutter_katex) `Math` widget.
 

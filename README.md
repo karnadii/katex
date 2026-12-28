@@ -1,25 +1,21 @@
-# katex (Dart)
+# KaTeX for Dart and Flutter
 
-A fresh port of [KaTeX](https://katex.org) to Dart that renders LaTeX math **without
-Flutter** (CLI / server / web / SSR) via a backend-agnostic **box tree** + SVG serializer,
-and as a **Flutter widget** that paints the same box tree.
+A port of [KaTeX](https://katex.org) to Dart: LaTeX math as an SVG without Flutter (command line,
+server, web), and as Flutter widgets.
 
-**🔎 Live demo:** <https://orestesgaolin.github.io/katex/> — every expression rendered three
-ways side by side (KaTeX JS · katex Dart→SVG · flutter_katex), with a live editor.
+| Package                                    | What it is                                                            |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| [`katex_layout`](packages/katex_layout)    | Pure Dart: LaTeX → parse tree → box tree → SVG.                       |
+| [`flutter_katex`](packages/flutter_katex)  | Flutter widgets that paint the box tree.                              |
 
-> Status: **in active development.** See [`PLAN.md`](PLAN.md) for the architecture and
-> [`tickets/BOARD.md`](tickets/BOARD.md) for live progress.
->
-> **pub.dev note:** the names `katex` and `flutter_katex` are already taken on pub.dev, so
-> these packages are currently unpublished (`publish_to: none`). Publishing would require a
-> rename (e.g. `katex_layout`).
+This is a fork of [orestesgaolin/katex](https://github.com/orestesgaolin/katex) by Dominik
+Roszkowski, published there as `katex_dart` and `katex`. The fork adds line breaking, text in every
+script, more of KaTeX, and an API meant to stay stable. The line breaking and the first support for
+complex scripts were contributed by MELLATI Fatah. The
+[live demo](https://orestesgaolin.github.io/katex/) is of the original.
 
-## Packages
-
-| Package         | Path                                               | Description                                           |
-| --------------- | -------------------------------------------------- | ----------------------------------------------------- |
-| `katex`         | [`packages/katex`](packages/katex)                 | Pure Dart, zero Flutter dep. Parser → box tree → SVG. |
-| `flutter_katex` | [`packages/flutter_katex`](packages/flutter_katex) | Flutter widget painting the box tree.                 |
+[`PLAN.md`](PLAN.md) describes the architecture, and [`tickets/BOARD.md`](tickets/BOARD.md) how the
+original was built.
 
 ## Reference oracle
 
@@ -27,12 +23,12 @@ ways side by side (KaTeX JS · katex Dart→SVG · flutter_katex), with a live e
 to **reference PNGs + metrics JSON**. Both Dart renderers are verified against these
 original-KaTeX fixtures (numerically and visually).
 
-## Quick start (once the core MVP lands)
+## Quick start
 
 ```sh
-cd packages/katex
+cd packages/katex_layout
 dart pub get
-dart run katex "\frac{a}{b}" > out.svg
+dart run katex_layout "\frac{a}{b}" > out.svg
 ```
 
 ## Comparison with other Flutter math libraries
@@ -46,11 +42,11 @@ community fork [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork)
 analog: like this project, **their TeX parser is a Dart port of KaTeX's parser**. The two diverge in
 _how they render_, which is the main reason this project exists.
 
-|                                   | flutter_math(\_fork)                                                                                                      | this project (`katex` + `flutter_katex`)                                                                            |
+|                                   | flutter_math(\_fork)                                                                                                      | this project (`katex_layout` + `flutter_katex`)                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | TeX parser                        | KaTeX parser ported to Dart                                                                                               | KaTeX parser freshly ported to Dart                                                                                 |
 | Layout / rendering                | KaTeX layout reimplemented directly on Flutter **`RenderObject`s**                                                        | KaTeX layout ported to a **backend-agnostic box tree**, then SVG _or_ a Flutter painter                             |
-| Runs without Flutter              | No — Flutter-coupled                                                                                                      | **Yes** — pure-Dart `katex` renders to **SVG** with zero Flutter dependency (CLI / server / web / SSR)              |
+| Runs without Flutter              | No — Flutter-coupled                                                                                                      | **Yes** — pure-Dart `katex_layout` renders to **SVG** with zero Flutter dependency (CLI / server / web / SSR)              |
 | Output targets                    | Flutter widgets only                                                                                                      | **SVG** (pure Dart) **and** a Flutter widget                                                                        |
 | Flutter web                       | tested on the legacy DomCanvas renderer; ["expected to break with CanvasKit"](https://github.com/simpleclub/flutter_math) | renders on **CanvasKit** (`TextPainter` + `Canvas`); the demo site embeds it via CanvasKit                          |
 | Selection / copy / TeX round-trip | **Yes** (`SelectableMath`, experimental)                                                                                  | not yet                                                                                                             |

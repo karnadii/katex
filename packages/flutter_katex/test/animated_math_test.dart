@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_katex/flutter_katex.dart';
+import 'package:flutter_katex/src/render/box_painter.dart';
 import 'package:katex_layout/katex_layout.dart';
 
 /// Rasterizes [tex] painted with [mode] frozen at reveal progress [t], and
@@ -99,7 +100,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
     expect(find.byType(AnimatedMath), findsOneWidget);
-    expect(find.byType(CustomPaint), findsWidgets);
 
     // Let the animation finish.
     await tester.pumpAndSettle();
@@ -107,7 +107,12 @@ void main() {
   });
 
   testWidgets('supports every animation mode', (tester) async {
-    for (final mode in MathAnimationMode.values) {
+    for (final mode in const [
+      MathAnimationMode.none,
+      MathAnimationMode.leftToRight,
+      MathAnimationMode.rightToLeft,
+      MathAnimationMode.fadeIn,
+    ]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Center(child: AnimatedMath('E = mc^2', mode: mode)),

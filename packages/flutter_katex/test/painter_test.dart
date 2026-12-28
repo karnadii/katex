@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_katex/flutter_katex.dart';
+import 'package:flutter_katex/src/render/box_painter.dart';
+import 'package:flutter_katex/src/render/text_run_painter.dart';
 import 'package:katex_layout/katex_layout.dart';
 
 /// Paints [root] to a throwaway recorder canvas, returning the recorded
@@ -284,7 +285,7 @@ void main() {
   // is the wiring — measurement, layout and that the run reaches the canvas.
   group('text runs', () {
     test('the Flutter measurer reports a real advance', () {
-      final metrics = flutterTextRunMeasurer('مرة');
+      final metrics = flutterTextRunMeasurer()('مرة');
       expect(metrics.width, greaterThan(0));
       expect(metrics.height, greaterThan(0));
       // The estimate the core falls back to is deliberately crude; the point of
@@ -298,7 +299,7 @@ void main() {
       const font = KatexFont(KatexFontFamily.main, KatexFontVariant.bold);
       expect(
         buildTextRunPainter(text, 200, font: font).width / 200,
-        closeTo(flutterTextRunMeasurer(text, font: font).width, 0.01),
+        closeTo(flutterTextRunMeasurer()(text, font: font).width, 0.01),
       );
     });
 
@@ -315,13 +316,16 @@ void main() {
     });
 
     test('the fonts of the app come before those of the platform', () {
-      final before = katexTextRunFontFamilies;
-      addTearDown(() => katexTextRunFontFamilies = before);
-      katexTextRunFontFamilies = ['Noto Sans Javanese'];
-      expect(
-        buildTextRunPainter('ꦲ', 40).text!.style!.fontFamilyFallback!.first,
-        'Noto Sans Javanese',
+      final painter = buildTextRunPainter(
+        'ꦲ',
+        40,
+        fontFamilyFallback: ['Noto Sans Javanese'],
       );
+      expect(painter.text!.style!.fontFamilyFallback, [
+        'Noto Sans Javanese',
+        'Times New Roman',
+        'serif',
+      ]);
     });
 
     test('an rtl run lays out right-to-left', () {
@@ -333,7 +337,7 @@ void main() {
     testWidgets('the run reserves space and paints', (tester) async {
       final root = renderToBox(
         r'\text{مرة}',
-        options: const KatexOptions(measureTextRun: flutterTextRunMeasurer),
+        options: KatexOptions(measureTextRun: flutterTextRunMeasurer()),
       );
       // Measured, not dropped: the box carries a real advance.
       expect(root.width, greaterThan(0));
@@ -352,7 +356,7 @@ void main() {
       // must count once rather than once per character.
       final root = renderToBox(
         r'\text{مرة}',
-        options: const KatexOptions(measureTextRun: flutterTextRunMeasurer),
+        options: KatexOptions(measureTextRun: flutterTextRunMeasurer()),
       );
       expect(countRevealableLeaves(root), 1);
     });

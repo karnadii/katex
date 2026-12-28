@@ -1,4 +1,4 @@
-name: katex_example
+name: flutter_katex_example
 description: A runnable gallery demo for the flutter_katex Math widget.
 version: 0.0.1
 publish_to: none

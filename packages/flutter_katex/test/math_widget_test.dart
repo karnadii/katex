@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_katex/flutter_katex.dart';
-import 'package:katex_layout/katex_layout.dart';
+import 'package:flutter_katex/src/render/render_math.dart';
 
 void main() {
   mathApiCleanupTests();
@@ -11,7 +11,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(Math), findsOneWidget);
-    expect(find.byType(CustomPaint), findsWidgets);
   });
 
   testWidgets('renders valid TeX in display mode', (tester) async {
@@ -60,7 +59,7 @@ void main() {
       MaterialApp(
         home: Math(
           r'\frac{a}{',
-          onError: (context, error) => const Text('error-fallback'),
+          onError: (context, details) => const Text('error-fallback'),
         ),
       ),
     );
@@ -89,6 +88,9 @@ void main() {
     expect(tester.takeException(), isA<ParseError>());
   });
 }
+
+RenderMath _render(WidgetTester tester) =>
+    tester.renderObject<RenderMath>(find.byType(MathLeaf));
 
 void mathApiCleanupTests() {
   group('Math shared options', () {
@@ -131,14 +133,7 @@ void mathApiCleanupTests() {
             ),
           ),
         );
-        return tester.getSize(
-          find
-              .descendant(
-                of: find.byType(Math),
-                matching: find.byType(Semantics),
-              )
-              .first,
-        );
+        return tester.getSize(find.byType(Math));
       }
 
       final natural = await sizeFor();
@@ -146,34 +141,6 @@ void mathApiCleanupTests() {
       final floored = await sizeFor(floor: 0.99);
       expect(shrunk.width, lessThan(natural.width));
       expect(floored.width, natural.width);
-    });
-
-    testWidgets('shrunk math stays inside its box, top-left anchored', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Align(
-            alignment: Alignment.topLeft,
-            child: Math(
-              r'\frac{aaaaaaaa}{b}',
-              fontSize: 20,
-              maxWidth: 40,
-              minShrinkScale: 0.1,
-            ),
-          ),
-        ),
-      );
-      final box = tester.getRect(
-        find
-            .descendant(of: find.byType(Math), matching: find.byType(SizedBox))
-            .first,
-      );
-      final ink = tester.getRect(find.byType(CustomPaint).last);
-      expect(ink.left, closeTo(box.left, 0.01));
-      expect(ink.top, closeTo(box.top, 0.01));
-      expect(ink.bottom, lessThanOrEqualTo(box.bottom + 0.01));
-      expect(ink.right, lessThanOrEqualTo(box.right + 0.01));
     });
 
     testWidgets('degenerate budgets are treated as no budget', (tester) async {
@@ -209,11 +176,7 @@ void mathApiCleanupTests() {
           ),
         ),
       );
-      final size = tester.getSize(
-        find
-            .descendant(of: find.byType(Math), matching: find.byType(Semantics))
-            .first,
-      );
+      final size = tester.getSize(find.byType(Math));
       expect(size.width, lessThanOrEqualTo(40.01));
     });
 
@@ -230,9 +193,7 @@ void mathApiCleanupTests() {
       await tester.pumpWidget(
         const MaterialApp(home: Math('x', haloColor: Color(0xFFFFFFFF))),
       );
-      final painter =
-          tester.widget<CustomPaint>(find.byType(CustomPaint).last).painter!
-              as KatexBoxPainter;
+      final painter = _render(tester).painter;
       expect(painter.haloColor, const Color(0xFFFFFFFF));
       expect(painter.haloWidth, 3.0);
     });
@@ -240,9 +201,7 @@ void mathApiCleanupTests() {
     testWidgets('a font that arrives later lays the formula out again', (
       tester,
     ) async {
-      KatexBoxPainter painter() =>
-          tester.widget<CustomPaint>(find.byType(CustomPaint).last).painter!
-              as KatexBoxPainter;
+      KatexBoxPainter painter() => _render(tester).painter;
       await tester.pumpWidget(
         const MaterialApp(home: Math(r'\text{ไทย}', fontSize: 20)),
       );

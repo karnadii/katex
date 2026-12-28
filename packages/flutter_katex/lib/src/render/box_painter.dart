@@ -1,5 +1,5 @@
 /// A Flutter [CustomPainter] that paints the backend-agnostic box tree
-/// ([BoxNode]) produced by the pure-Dart `katex` package onto a [Canvas].
+/// ([BoxNode]) produced by the pure-Dart `katex_layout` package onto a [Canvas].
 ///
 /// This is the Flutter rendering path described in `PLAN.md` (milestone 5). It
 /// is a *pure consumer* of the box tree (T-009/T-010) — it never parses or
@@ -28,6 +28,7 @@
 /// `(x, baselineY)` in pixels.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_katex/src/font_mapping.dart';
 import 'package:flutter_katex/src/render/text_run_painter.dart';
@@ -37,20 +38,28 @@ import 'package:katex_layout/katex_layout.dart';
 ///
 /// Drives [KatexBoxPainter.animationMode] (and the high-level `AnimatedMath`
 /// widget). [none] is the default and paints the whole formula immediately.
-enum MathAnimationMode {
+final class MathAnimationMode {
+  const MathAnimationMode._(this.name);
+
   /// Paint the whole formula at once — no animation.
-  none,
+  static const none = MathAnimationMode._('none');
 
   /// Wipe the formula in from its **left** edge to its right, with a soft
   /// fading leading edge.
-  leftToRight,
+  static const leftToRight = MathAnimationMode._('leftToRight');
 
   /// Wipe the formula in from its **right** edge to its left, with a soft
   /// fading leading edge.
-  rightToLeft,
+  static const rightToLeft = MathAnimationMode._('rightToLeft');
 
   /// Fade the whole formula in uniformly, transparent → opaque.
-  fadeIn,
+  static const fadeIn = MathAnimationMode._('fadeIn');
+
+  /// The name of the constant.
+  final String name;
+
+  @override
+  String toString() => 'MathAnimationMode.$name';
 }
 
 /// The intrinsic pixel size of [root] painted at [fontSize] pixels per em.
@@ -109,6 +118,9 @@ int countRevealableLeaves(BoxNode node) {
     case EncloseNode():
       // One op for the frame/fill/strike decorations, plus the child's leaves.
       return 1 + countRevealableLeaves(node.child);
+    case _:
+      // Of a later release of katex_layout, which this one cannot paint.
+      return 0;
   }
 }
 
@@ -116,7 +128,7 @@ int countRevealableLeaves(BoxNode node) {
 ///
 /// Pass the root [BoxNode], a [fontSize] (logical pixels per em — e.g. 20–44),
 /// and an optional base [color] used where no enclosing [SpanNode] sets one.
-class KatexBoxPainter extends CustomPainter {
+final class KatexBoxPainter extends CustomPainter {
   /// Creates a painter for [root].
   ///
   /// When [animationMode] is not [MathAnimationMode.none], pass [progress] —
@@ -132,6 +144,7 @@ class KatexBoxPainter extends CustomPainter {
     this.progress,
     this.haloColor,
     this.haloWidth = 3.0,
+    this.fontFamilyFallback = const <String>[],
   }) : super(repaint: progress);
 
   /// The root of the box tree to paint.
@@ -142,6 +155,9 @@ class KatexBoxPainter extends CustomPainter {
 
   /// The base color used when no enclosing [SpanNode] sets a color.
   final Color color;
+
+  /// The size [root] takes at [fontSize], with the padding of [inkPadEm].
+  Size get size => boxSizePxPadded(root, fontSize, padEm: inkPadEm);
 
   /// How the formula is revealed as [progress] runs 0 → 1. Defaults to
   /// [MathAnimationMode.none] (paint everything at once).
@@ -155,7 +171,8 @@ class KatexBoxPainter extends CustomPainter {
   /// ink that overflows the metric box (bold-glyph overshoot, brace SVG, deep
   /// `\cfrac` denominators) is not clipped. Mirrors the SVG serializer's
   /// content-overflow pad. The painter shifts its origin by
-  /// `inkPadEm * fontSize`; size the canvas to [boxSizePxPadded] to match.
+  /// `inkPadEm * fontSize`, and [size] includes it. [kInkOverflowPadEm] is
+  /// enough for every formula.
   final double inkPadEm;
 
   /// Optional contrasting colour drawn as a glyph-level stroke *behind* every
@@ -172,6 +189,13 @@ class KatexBoxPainter extends CustomPainter {
   /// Halo stroke width in **logical pixels** (not em). Ignored when
   /// [haloColor] is `null`. Defaults to `3.0`.
   final double haloWidth;
+
+  /// The fonts to try first for text the KaTeX fonts have no glyphs for, before
+  /// the ones of the platform.
+  ///
+  /// Lay [root] out with a [flutterTextRunMeasurer] of the same list, or the
+  /// text will not fit its place.
+  final List<String> fontFamilyFallback;
 
   // Cache of laid-out TextPainters keyed by (text, family, variant, size, rgb)
   // so repeated glyphs (and repaints with the same content) reuse layout work.
@@ -392,6 +416,8 @@ class KatexBoxPainter extends CustomPainter {
             (c) => _paintTextRun(c, node, x, baselineY, currentColor, pass),
           ),
         );
+      case _:
+        break;
     }
   }
 
@@ -476,6 +502,9 @@ class KatexBoxPainter extends CustomPainter {
         _paintImage(canvas, node, x, baselineY, currentColor, pass);
       case TextRunNode():
         _paintTextRun(canvas, node, x, baselineY, currentColor, pass);
+      case _:
+        // Of a later release of katex_layout. It keeps its place, empty.
+        break;
     }
   }
 
@@ -500,6 +529,7 @@ class KatexBoxPainter extends CustomPainter {
       color: currentColor,
       rtl: node.rtl,
       font: node.font,
+      fontFamilyFallback: fontFamilyFallback,
       foreground: pass == _PaintPass.halo
           ? (Paint()
               ..style = PaintingStyle.stroke
@@ -756,6 +786,10 @@ class KatexBoxPainter extends CustomPainter {
         canvas
           ..translate(dx, 0)
           ..scale(s, s);
+      case _:
+        // A value this release does not know: keep the shape, top-left.
+        final s = sx < sy ? sx : sy;
+        canvas.scale(s, s);
     }
 
     final paint = Paint()
@@ -1084,6 +1118,7 @@ class KatexBoxPainter extends CustomPainter {
         oldDelegate.animationMode != animationMode ||
         oldDelegate.haloColor != haloColor ||
         oldDelegate.haloWidth != haloWidth ||
+        !listEquals(oldDelegate.fontFamilyFallback, fontFamilyFallback) ||
         !identical(oldDelegate.progress, progress);
   }
 }

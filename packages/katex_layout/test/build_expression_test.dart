@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:katex_layout/internals.dart';
+import 'package:katex_layout/src/box/box_node.dart' show FutureBoxNode;
 import 'package:katex_layout/katex_layout.dart';
 import 'package:test/test.dart';
 

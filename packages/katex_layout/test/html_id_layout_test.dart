@@ -5,7 +5,7 @@
 // identical (within 1e-6 em). Structural builders (frac, sqrt, supsub,
 // left/right, big-op-with-limits) are left intact — they are not leaf atoms and
 // wrapping them changes builder dispatch, which ADR-002 does not cover.
-import 'package:katex_layout/internals.dart';
+import 'package:katex_layout/src/box/box_node.dart' show FutureBoxNode;
 import 'package:katex_layout/katex_layout.dart';
 import 'package:katex_layout/src/build/build_expression.dart' show buildHTML;
 import 'package:katex_layout/src/build/katex_options.dart'

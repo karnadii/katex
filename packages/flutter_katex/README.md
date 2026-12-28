@@ -1,76 +1,112 @@
-# katex
+# flutter_katex
 
-A Flutter widget that renders LaTeX math by painting the backend-agnostic box tree produced by
-the pure-Dart [`katex_layout`](https://pub.dev/packages/katex_layout) package. No re-parsing — the
-widget is a direct consumer of the same box tree the SVG serializer uses.
+LaTeX math widgets for Flutter, drawn with the layout and the fonts of
+[KaTeX](https://katex.org). No web view and no JavaScript: the formula is parsed and laid out in
+Dart by [`katex_layout`](https://pub.dev/packages/katex_layout), and painted on the canvas.
 
-See Flutter demo at [roszkowski.dev/katex](https://roszkowski.dev/katex).
-
-See [main README](https://github.com/karnadii/katex) for a comparison with other Flutter math libraries, and for the architecture of the `katex_layout` + `katex` combo.
+This is a fork of [`katex`](https://pub.dev/packages/katex) by Dominik Roszkowski. It adds line
+breaking, shrink-to-fit, a halo, macros, text in every script and accessibility. See the
+[changelog](CHANGELOG.md).
 
 ## Usage
 
 ```dart
 import 'package:flutter_katex/flutter_katex.dart';
 
-Math(r'\frac{a}{b}');                          // inline
-Math(r'\sum_{i=0}^n i', displayMode: true);    // display
-Math(r'x^2', fontSize: 24, color: Colors.indigo);
-Math(r'\frac{a}', throwOnError: false,         // graceful error handling
-     onError: (context, e) => Text('bad: $e'));
+Math(r'\frac{a}{b}')
+Math(r'\sum_{i=0}^n i', displayMode: true, fontSize: 28)
 ```
 
-See [`example/`](example/) for a runnable gallery demo.
+A formula takes its size and colour from the text around it (`DefaultTextStyle`), and follows the
+text size setting of the user.
 
-## Fork features (`main` branch)
-
-Beyond the upstream widget, `Math` supports:
+Inside a paragraph, on the baseline of the text:
 
 ```dart
-Math(r'a+b+c=d', maxWidth: 200);                 // wrap at 200 px
-Math(r'\frac{a}{b}', softWrap: true);            // wrap to the parent
-Math(r'x^2', maxWidth: 120, minShrinkScale: .75); // shrink to fit, to a floor
-Math(r'\sqrt{x}', haloColor: Colors.white);      // contrasting halo behind ink
-Math(r'x', cache: myScopedCache);                // bound the layout cache
+Text.rich(
+  TextSpan(
+    children: [
+      const TextSpan(text: 'Euler wrote '),
+      mathSpan(r'e^{i\pi} + 1 = 0'),
+      const TextSpan(text: '.'),
+    ],
+  ),
+)
 ```
 
-Layouts are kept in a `MathBoxCache` (LRU, keyed on the formula and the whole
-`KatexOptions`). The tree is colour-neutral, so recolouring never re-lays-out.
-
-### Line breaking
-
-A long expression stays on one line and overflows by default — KaTeX's own behaviour.
-Pass `softWrap: true` to break it across lines instead:
+Piece by piece:
 
 ```dart
-Math(r'a + b + c = d + e + f + g + h', softWrap: true);   // wraps to the parent
-Math(r'a + b + c = d', maxWidth: 200);                     // wraps at 200px
+AnimatedMath(r'\int_0^1 x^2 \, dx')
+AnimatedMath(r'a + b = c', stepDuration: Duration(milliseconds: 300))
 ```
 
-Breaks land only where TeX allows one — after a top-level binary operator (`+`, `-`,
-`\times`, …), a top-level relation (`=`, `<`, `\rightarrow`, …), or an explicit
-`\allowbreak`; the operator ends the line rather than starting the next. `\nobreak`
-(and `~`) suppresses the opportunity beside it. Nothing inside `{...}`, a fraction, or
-a `\left…\right` pair is ever broken, so a single over-wide `\frac` still overflows —
-there is nowhere legal to cut it.
+The three take the same parameters. See [`example/`](example/) for an app.
 
-`softWrap` needs a bounded width constraint; under an unbounded one (a horizontal
-`ListView`, an unconstrained `Row`) it has nothing to wrap to and the expression stays
-on one line. `maxWidth` takes precedence and works anywhere.
+### Long formulas
 
-## How it works
+A long formula stays on one line and overflows, as in KaTeX, unless you ask for more:
 
-The [`katex_layout`](https://pub.dev/packages/katex_layout) package parses the TeX into a `BoxNode`
-tree once; `Math` paints it with a `CustomPainter` — `GlyphNode` → `TextPainter` (using the
-bundled `KaTeX_*` fonts), `RuleNode` → `drawRect`, `SvgPathNode` → `drawPath`. Glyph baselines,
-kerning, and vlist positioning mirror the `katex_layout` SVG serializer so both backends render
-identically.
+```dart
+Math(tex, softWrap: true)                       // wraps to the width it gets
+Math(tex, maxWidth: 200)                        // wraps at 200 logical pixels
+Math(tex, softWrap: true, minShrinkScale: 0.7)  // then shrinks, to 70 % at most
+```
+
+It is broken only where TeX allows it: after a top-level operator (`+`, `\times`) or relation (`=`,
+`<`), or at `\allowbreak`. `\nobreak` and `~` forbid a break. A wide fraction has no such place and
+overflows.
+
+`softWrap` needs a bounded width. In a `Row` or a horizontal list, use `maxWidth`.
+
+### Macros and trust
+
+```dart
+Math(
+  r'x \in \RR',
+  options: KatexOptions(
+    macros: {r'\RR': r'\mathbb{R}'},
+    trust: KatexTrust.when((request) => request.protocol == 'https'),
+  ),
+)
+```
+
+### Invalid input
+
+An unknown command is red among the rest of the formula. Source that cannot be parsed is shown in
+red, or as you like:
+
+```dart
+Math(tex, onError: (context, details) => Text('Not valid: ${details.error}'))
+```
+
+`throwOnError: true` throws a `ParseError` instead.
+
+### Text in other scripts
+
+`\text{…}` takes any script. For letters the KaTeX fonts lack, the `fontFamilyFallback` of the
+surrounding text style is tried first, then the fonts of the platform.
+
+### On top of a picture
+
+```dart
+Math(r'y = \sin x', haloColor: Colors.white)  // an outline behind the formula
+```
+
+### Performance
+
+Layouts are kept in `MathBoxCache.shared`, so a formula that is built again, or in another colour or
+size, is not parsed again. Pass a `cache` of your own to size it, or to drop it with a document.
+
+### On your own canvas
+
+```dart
+final box = MathBoxCache.shared.resolve(r'x^2');
+final painter = KatexBoxPainter(box, fontSize: 20, inkPadEm: kInkOverflowPadEm);
+painter.paint(canvas, painter.size);
+```
 
 ## License
 
-MIT — see `LICENSE`. Ported from KaTeX (MIT). Bundled fonts are SIL OFL (`fonts/OFL.txt`).
-
-
-## Previous katex library
-
-The previous `katex` library is now deprecated and available [on GitHub](https://github.com/motorcityadam/katex.dart). The previous library was a wrapper around the original KaTeX JavaScript library. Thank you, Adam, for handing over the package to me. The new `katex` library is a pure Dart implementation of KaTeX, with no JavaScript dependency.
+MIT, see [`LICENSE`](LICENSE). Ported from KaTeX (MIT). The fonts are under the SIL Open Font
+License, see [`fonts/OFL.txt`](fonts/OFL.txt).
