@@ -15,7 +15,7 @@
 /// `_htmlGroupBuilders`.
 library;
 
-import 'package:katex_layout/src/ast/parse_node.dart' hide KernNode, RuleNode;
+import 'package:katex_layout/src/ast/parse_node.dart';
 import 'package:katex_layout/src/box/box_node.dart';
 import 'package:katex_layout/src/build/build_common.dart';
 import 'package:katex_layout/src/build/builders/builders.dart' as builders;

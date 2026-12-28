@@ -52,3 +52,27 @@ List<ParseNode> parseTree(String tex, Settings settings) {
 
   return tree;
 }
+
+/// A tree that shows [tex] itself in [color], for input that cannot be parsed.
+///
+/// KaTeX's `renderError` does the same with an HTML span.
+List<ParseNode> errorTree(String tex, String color) => [
+  ColorNode(
+    mode: Mode.math,
+    color: color,
+    body: [
+      TextNode(
+        mode: Mode.math,
+        body: [
+          for (final rune in tex.trim().runes)
+            if (_isWhitespace(rune))
+              const SpacingNode(mode: Mode.text, text: ' ')
+            else
+              TextOrdNode(mode: Mode.text, text: String.fromCharCode(rune)),
+        ],
+      ),
+    ],
+  ),
+];
+
+bool _isWhitespace(int rune) => rune == 0x20 || rune >= 0x09 && rune <= 0x0d;

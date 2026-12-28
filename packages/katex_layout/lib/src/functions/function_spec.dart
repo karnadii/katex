@@ -62,11 +62,12 @@ class FunctionContext {
 
 /// A function handler: produces a [ParseNode] from the parsed arguments.
 /// Mirrors KaTeX's `FunctionHandler`.
-typedef FunctionHandler = ParseNode Function(
-  FunctionContext context,
-  List<ParseNode> args,
-  List<ParseNode?> optArgs,
-);
+typedef FunctionHandler =
+    ParseNode Function(
+      FunctionContext context,
+      List<ParseNode> args,
+      List<ParseNode?> optArgs,
+    );
 
 /// Parser-facing function specification, mirroring KaTeX's `FunctionSpec`.
 class FunctionSpec {

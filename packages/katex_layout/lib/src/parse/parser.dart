@@ -68,7 +68,10 @@ class Parser {
   /// Checks the current lookahead token matches [text], throwing otherwise.
   void expect(String text, {bool consume = true}) {
     if (fetch().text != text) {
-      throw ParseError("Expected '$text', got '${fetch().text}'", fetch());
+      throw ParseError(
+        "Expected '$text', got '${fetch().text}'",
+        loc: fetch().loc,
+      );
     }
     if (consume) {
       this.consume();
@@ -228,7 +231,7 @@ class Parser {
     } while (group is InternalNode);
 
     if (group == null) {
-      throw ParseError("Expected group after '$symbol'", symbolToken);
+      throw ParseError("Expected group after '$symbol'", loc: symbolToken.loc);
     }
     return group;
   }
@@ -275,22 +278,25 @@ class Parser {
             _applyLimits(base, lex.text == r'\limits');
           }
         } else {
-          throw ParseError('Limit controls must follow a math operator', lex);
+          throw ParseError(
+            'Limit controls must follow a math operator',
+            loc: lex.loc,
+          );
         }
         consume();
       } else if (lex.text == '^') {
         if (superscript != null) {
-          throw ParseError('Double superscript', lex);
+          throw ParseError('Double superscript', loc: lex.loc);
         }
         superscript = handleSupSubscript('superscript');
       } else if (lex.text == '_') {
         if (subscript != null) {
-          throw ParseError('Double subscript', lex);
+          throw ParseError('Double subscript', loc: lex.loc);
         }
         subscript = handleSupSubscript('subscript');
       } else if (lex.text == "'") {
         if (superscript != null) {
-          throw ParseError('Double superscript', lex);
+          throw ParseError('Double superscript', loc: lex.loc);
         }
         final prime = TextOrdNode(mode: mode, text: r'\prime');
         final primes = <ParseNode>[prime];
@@ -358,12 +364,18 @@ class Parser {
     if (name != null && name != 'atom' && !funcData.allowedInArgument) {
       throw ParseError(
         "Got function '$func' with no arguments as $name",
-        token,
+        loc: token.loc,
       );
     } else if (mode == Mode.text && !funcData.allowedInText) {
-      throw ParseError("Can't use function '$func' in text mode", token);
+      throw ParseError(
+        "Can't use function '$func' in text mode",
+        loc: token.loc,
+      );
     } else if (mode == Mode.math && !funcData.allowedInMath) {
-      throw ParseError("Can't use function '$func' in math mode", token);
+      throw ParseError(
+        "Can't use function '$func' in math mode",
+        loc: token.loc,
+      );
     }
 
     final parsed = parseArguments(
@@ -480,7 +492,7 @@ class Parser {
         }
         final group = parseGroup(name);
         if (group == null) {
-          throw ParseError('Expected group as $name', fetch());
+          throw ParseError('Expected group as $name', loc: fetch().loc);
         }
         return group;
       case null:
@@ -547,7 +559,10 @@ class Parser {
       consume();
     }
     if (str.isEmpty) {
-      throw ParseError("Invalid $modeName: '${firstToken.text}'", firstToken);
+      throw ParseError(
+        "Invalid $modeName: '${firstToken.text}'",
+        loc: firstToken.loc,
+      );
     }
     return firstToken.range(lastToken, str.toString());
   }
@@ -560,7 +575,7 @@ class Parser {
     }
     final match = _colorRegex.firstMatch(res.text);
     if (match == null) {
-      throw ParseError("Invalid color: '${res.text}'", res);
+      throw ParseError("Invalid color: '${res.text}'", loc: res.loc);
     }
     var color = match.group(0)!;
     if (_bareHexColorRegex.hasMatch(color)) {
@@ -588,12 +603,12 @@ class Parser {
     }
     final match = _sizeMatchRegex.firstMatch(res.text);
     if (match == null) {
-      throw ParseError("Invalid size: '${res.text}'", res);
+      throw ParseError("Invalid size: '${res.text}'", loc: res.loc);
     }
     final number = double.parse('${match.group(1)}${match.group(2)}');
     final unit = match.group(3)!;
     if (!_validUnit(unit)) {
-      throw ParseError("Invalid unit: '$unit'", res);
+      throw ParseError("Invalid unit: '$unit'", loc: res.loc);
     }
     return SizeNode(
       mode: mode,
@@ -664,7 +679,10 @@ class Parser {
           text[0] == r'\' &&
           !implicitCommands.contains(text)) {
         if (settings.throwOnError) {
-          throw ParseError('Undefined control sequence: $text', firstToken);
+          throw ParseError(
+            'Undefined control sequence: $text',
+            loc: firstToken.loc,
+          );
         }
         result = formatUnsupportedCmd(text);
         consume();
@@ -800,7 +818,7 @@ class Parser {
         final accent = marks[i];
         final command = _unicodeAccentCommand(accent, mode);
         if (command == null) {
-          throw ParseError("Unknown accent ' $accent'", nucleus);
+          throw ParseError("Unknown accent ' $accent'", loc: nucleus.loc);
         }
         symbol = AccentNode(
           mode: mode,

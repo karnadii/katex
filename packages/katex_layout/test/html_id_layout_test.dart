@@ -5,8 +5,11 @@
 // identical (within 1e-6 em). Structural builders (frac, sqrt, supsub,
 // left/right, big-op-with-limits) are left intact — they are not leaf atoms and
 // wrapping them changes builder dispatch, which ADR-002 does not cover.
+import 'package:katex_layout/internals.dart';
 import 'package:katex_layout/katex_layout.dart';
 import 'package:katex_layout/src/build/build_expression.dart' show buildHTML;
+import 'package:katex_layout/src/build/katex_options.dart'
+    show KatexOptionsInternals;
 import 'package:katex_layout/src/parse/parse_tree.dart' show parseTree;
 import 'package:katex_layout/src/parse/settings.dart' show Settings;
 import 'package:test/test.dart';
@@ -126,6 +129,8 @@ void _expectSameBox(BoxNode expected, BoxNode actual, String path) {
       final a = actual as EncloseNode;
       expect(a.notations, notations, reason: '$path: enclose notations');
       _expectSameBox(child, a.child, '$path/enclose');
+    case FutureBoxNode():
+      break;
     case SvgPathNode(
       :final pathName,
       :final pathData,
@@ -196,6 +201,7 @@ List<(int, String, double, double)> _glyphPlacements(BoxNode root) {
       case SvgPathNode():
       case ImageNode():
       case TextRunNode():
+      case FutureBoxNode():
         break;
     }
   }

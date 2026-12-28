@@ -3,26 +3,21 @@
 /// Port of KaTeX's `ParseError.ts`.
 library;
 
-import 'package:katex_layout/src/parse/token.dart';
+import 'package:katex_layout/src/parse/source_location.dart';
 
 /// The error thrown by KaTeX functions when parsing/lexing fails.
 ///
-/// This is used to distinguish internal errors from errors in the expression
-/// that the user provided. If possible, a caller should provide a [Token] (or,
-/// in the full parser, a parse node) with information about where in the source
-/// string the problem occurred.
-class ParseError implements Exception {
-  /// Creates a parse error with the given [message] and optional [token]
-  /// carrying source position information.
-  factory ParseError(String message, [Token? token]) {
+/// Tells a mistake in the LaTeX, which a user can correct, from a bug.
+final class ParseError implements Exception {
+  /// Creates an error about the source at [loc], if that is known.
+  factory ParseError(String message, {SourceLocation? loc}) {
     var error = 'KaTeX parse error: $message';
     int? start;
     int? end;
 
-    final loc = token?.loc;
     if (loc != null && loc.start <= loc.end) {
       // If we have the input and a position, make the error a bit fancier.
-      final input = loc.lexer.input;
+      final input = loc.input;
 
       start = loc.start;
       end = loc.end;
@@ -78,10 +73,10 @@ class ParseError implements Exception {
   /// The underlying error message without any context added.
   final String rawMessage;
 
-  /// Error start position based on the passed-in [Token], if any.
+  /// Where the error starts in the source, in UTF-16 code units, if known.
   final int? position;
 
-  /// Length of affected text based on the passed-in [Token], if any.
+  /// How long the affected text is, in UTF-16 code units, if known.
   final int? length;
 
   @override

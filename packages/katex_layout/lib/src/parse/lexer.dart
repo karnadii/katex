@@ -47,7 +47,7 @@ const String _tokenRegexString =
 ///
 /// Since the parser expects to be able to backtrack, the lexer allows lexing
 /// from any given starting point (controlled by [tokenRegexLastIndex]).
-class Lexer implements LexerInterface {
+class Lexer {
   /// Creates a lexer over [input] using the given [settings].
   Lexer(this.input, this.settings) : tokenRegex = RegExp(_tokenRegexString) {
     catcodes = {
@@ -56,7 +56,7 @@ class Lexer implements LexerInterface {
     };
   }
 
-  @override
+  /// The text being read.
   final String input;
 
   /// Settings controlling strict-mode reporting, etc.
@@ -83,13 +83,13 @@ class Lexer implements LexerInterface {
   Token lex() {
     final pos = tokenRegexLastIndex;
     if (pos == input.length) {
-      return Token('EOF', SourceLocation(this, pos, pos));
+      return Token('EOF', SourceLocation(input, pos, pos, origin: this));
     }
     final match = tokenRegex.matchAsPrefix(input, pos);
     if (match == null) {
       throw ParseError(
         "Unexpected character: '${input[pos]}'",
-        Token(input[pos], SourceLocation(this, pos, pos + 1)),
+        loc: SourceLocation(input, pos, pos + 1, origin: this),
       );
     }
     // Advance past the matched text.
@@ -116,6 +116,9 @@ class Lexer implements LexerInterface {
       return lex();
     }
 
-    return Token(text, SourceLocation(this, pos, tokenRegexLastIndex));
+    return Token(
+      text,
+      SourceLocation(input, pos, tokenRegexLastIndex, origin: this),
+    );
   }
 }

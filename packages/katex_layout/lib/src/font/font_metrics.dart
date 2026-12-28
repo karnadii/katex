@@ -20,7 +20,8 @@ export 'package:katex_layout/src/types.dart' show Mode;
 /// Mirrors KaTeX's `CharacterMetrics`. Values are in em (font design units
 /// divided by units-per-em).
 @immutable
-class CharacterMetrics {
+final class CharacterMetrics {
+  /// Creates the metrics of one glyph, in em.
   const CharacterMetrics({
     required this.depth,
     required this.height,

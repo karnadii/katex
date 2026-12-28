@@ -5,8 +5,9 @@ A pure-Dart port of [KaTeX](https://katex.org). Parses LaTeX math into a backend
 server, and web/SSR contexts. For a Flutter widget, see
 [`flutter_katex`](https://pub.dev/packages/flutter_katex).
 
-
-See demo at [roszkowski.dev/katex](https://roszkowski.dev/katex).
+This is a fork of [`katex_dart`](https://pub.dev/packages/katex_dart) by Dominik Roszkowski. It
+adds automatic line breaking, text in every script a backend has a font for, `{CD}`, `\tag` and
+equation numbers, a public parse tree, and a typed API. See the [changelog](CHANGELOG.md).
 
 ## Usage
 
@@ -24,6 +25,43 @@ void main() {
   // at TeX's opportunities — after a top-level binary operator or relation, or
   // an explicit \allowbreak. The root is then a VList of lines.
   final wrapped = renderToBox(r'a + b + c = d + e + f', options: const KatexOptions(maxWidth: 8));
+}
+```
+
+### Errors
+
+`renderToBox` and `renderToSvg` throw a `ParseError` for source they cannot parse. With
+`KatexOptions(throwOnError: false)` they show that source in `errorColor` instead, and an unknown
+command is red in the middle of an otherwise good formula.
+
+### Macros, strictness and trust
+
+```dart
+final options = KatexOptions(
+  macros: {r'\RR': r'\mathbb{R}', r'\norm': r'\lVert #1\rVert'},
+  strict: KatexStrict.warn,
+  trust: KatexTrust.when((request) => request.protocol == 'https'),
+);
+```
+
+Nothing is trusted by default: `\href`, `\url`, `\includegraphics` and the `\html…` commands need
+`trust`.
+
+### Drawing the box tree yourself
+
+`BoxNode` and `ParseNode` gain types over time, so a `switch` over them needs a `_` case.
+
+```dart
+void draw(BoxNode node) {
+  switch (node) {
+    case GlyphNode(:final text, :final font):
+      // …
+    case HBox(:final children):
+      children.forEach(draw);
+    // …
+    case _:
+      break;
+  }
 }
 ```
 

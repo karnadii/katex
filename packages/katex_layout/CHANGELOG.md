@@ -1,11 +1,39 @@
 # Changelog
 
-## Unreleased (fork `main`)
+`katex_layout` is a fork of
+[`katex_dart`](https://github.com/orestesgaolin/katex) 0.1.1. Its versions
+start again at 0.1.0; the history before the fork is at the end of this file.
 
-- **Breaking:** `BoxNode` is `sealed` again, so switches over it are
-  exhaustive. New node types (`TextRunNode`) must be handled by consumers.
+## 0.1.0
+
+The first release of the fork.
+
+Changed since `katex_dart` 0.1.1, breaking:
+
+- The package is `katex_layout`, and its library is
+  `package:katex_layout/katex_layout.dart`.
+- `throwOnError: false` no longer throws on a syntax error. `renderToBox` and
+  `renderToSvg` show the source in `errorColor`, as KaTeX does. `parseToNodes`
+  has no tree to return and still throws a `ParseError`.
+- `KatexOptions.macros` is a `Map<String, String>`, `strict` is a
+  `KatexStrict` and `trust` is a `KatexTrust`. They were `Object`s with the
+  accepted types written in a comment. `toSettings()` and `toOptions()` are
+  gone from the API.
+- `KernNode` and `RuleNode` of the parse tree are `KernParseNode` and
+  `RuleParseNode`, and are exported, so a tree can be built by hand. The box
+  nodes keep the short names.
+- `ParseError` takes a `SourceLocation`, and `SourceLocation.input` is the
+  source it points into.
+- `KatexFontFamily`, `EncloseNotation`, `SvgPreserveAspectRatio` and
+  `ColSeparationType` are classes with constants, and `BoxNode` and `ParseNode`
+  have a hidden subtype. A switch over any of them needs a `_` case, so a later
+  release can add to them without breaking yours.
+- Classes are `final` unless they are meant to be extended.
+
+Added:
+
 - `KatexOptions` is `@immutable` and gains `copyWith` and value equality
-  (`macros` by content; `measureTextRun`, `strict` and `trust` by identity).
+  (`macros` by content, `measureTextRun` by identity).
 - Text the KaTeX fonts have no glyphs for is built as whole runs
   (`TextRunNode`) instead of one box per character at a guessed width. This
   draws every script a backend has a font for, in `\text{}` and wherever else
@@ -26,6 +54,8 @@
   lossless editors instead of throwing; the default still matches KaTeX.
 - `SpanNode.sourceId` (from `\htmlId`) and the public `parseToNodes` /
   `renderNodesToBox` API.
+
+# Before the fork: `katex_dart`
 
 ## 0.1.1
 

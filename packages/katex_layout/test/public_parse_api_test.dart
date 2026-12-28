@@ -113,14 +113,14 @@ void katexOptionsValueTests() {
         base.copyWith(color: '#fff'),
         base.copyWith(macros: {r'\x': '1'}),
         base.copyWith(throwOnError: false),
-        base.copyWith(strict: 'ignore'),
+        base.copyWith(strict: KatexStrict.error),
         base.copyWith(minRuleThickness: 0.1),
         base.copyWith(maxSize: 3),
         base.copyWith(measureTextRun: (text) => defaultTextRunMeasurer(text)),
         base.copyWith(maxWidth: 4),
         base.copyWith(startingEquationNumber: 2),
         base.copyWith(leqno: true),
-        base.copyWith(trust: true),
+        base.copyWith(trust: KatexTrust.all),
       ];
       for (final variant in variants) {
         expect(variant, isNot(base));

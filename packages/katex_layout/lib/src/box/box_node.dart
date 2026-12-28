@@ -23,13 +23,13 @@ import 'package:meta/meta.dart';
 
 /// Base class for every node in the box tree.
 ///
-/// Sealed so that consumers (SVG serializer, Flutter painter, host editors)
-/// can exhaustively switch over the concrete node types: adding a node type
-/// then fails compilation in every consumer that has not handled it, instead
-/// of silently painting nothing. A host pins this package by commit (a git
-/// submodule), so upgrading the core and adapting its switches is one
-/// deliberate step. Each subclass exposes its computed [height], [depth], and
-/// [width] in em units.
+/// Sealed, with one hidden subtype that nobody creates. A `switch` over a
+/// [BoxNode] therefore needs a `_` case, and a node type added later breaks no
+/// host. A host that paints a tree can leave the space of an unknown node empty,
+/// since every node knows its [height], [depth] and [width], in em.
+///
+/// Trees are shared (a cache hands out the same one again), so never change the
+/// lists inside a node.
 sealed class BoxNode {
   const BoxNode();
 
@@ -48,6 +48,12 @@ sealed class BoxNode {
       'w: ${width.toStringAsFixed(4)}, '
       'h: ${height.toStringAsFixed(4)}, '
       'd: ${depth.toStringAsFixed(4)}';
+}
+
+/// Never created. It is not exported, so that a `switch` outside of these
+/// packages has to handle node types it does not know.
+abstract final class FutureBoxNode extends BoxNode {
+  const FutureBoxNode._();
 }
 
 /// Sum of the widths of [children] (horizontal advance of a row).
@@ -74,7 +80,7 @@ double _maxDepth(List<BoxNode> children) =>
 /// (e.g. the builder looked it up), or [GlyphNode.fromCodepoint] to resolve
 /// the metrics from the bundled font tables.
 @immutable
-class GlyphNode extends BoxNode {
+final class GlyphNode extends BoxNode {
   /// Creates a glyph with explicit, already-resolved [metrics].
   ///
   /// [italic] and [skew] default to the values carried by [metrics] but may be
@@ -181,7 +187,7 @@ class GlyphNode extends BoxNode {
 ///  * [height]/[depth] are the max over children (children share a baseline;
 ///    they are not stacked).
 @immutable
-class HBox extends BoxNode {
+final class HBox extends BoxNode {
   /// Creates a horizontal box wrapping [children].
   const HBox(this.children);
 
@@ -206,7 +212,7 @@ class HBox extends BoxNode {
 /// Mirrors KaTeX's `{type: "kern", size}` vlist entry and inline kerns. Has
 /// only [width]; [height] and [depth] are zero.
 @immutable
-class KernNode extends BoxNode {
+final class KernNode extends BoxNode {
   /// Creates a kern of the given [width] (in em).
   const KernNode(this.width);
 
@@ -256,7 +262,7 @@ enum VListPositionType {
 /// element with a [shift]; for the other modes entries may be elements (with
 /// no [shift]) or kerns.
 @immutable
-class VListChild {
+final class VListChild {
   /// An element entry wrapping [elem]. For
   /// [VListPositionType.individualShift], [shift] is the downward shift of the
   /// element's baseline.
@@ -291,7 +297,7 @@ class VListChild {
 /// product of the [VList] positioning math, exposed for consumers that paint
 /// the children.
 @immutable
-class VListPosition {
+final class VListPosition {
   /// Creates a positioned element.
   const VListPosition(this.box, this.shift);
 
@@ -318,7 +324,7 @@ class VListPosition {
 ///
 /// Builders use this for fractions, square roots, accents, big-op limits, etc.
 @immutable
-class VList extends BoxNode {
+final class VList extends BoxNode {
   /// Builds a vertical list from [children] using [positionType].
   ///
   /// [positionData] is required (and only used) for
@@ -470,7 +476,7 @@ class VList extends BoxNode {
 ///
 /// Mirrors KaTeX's rule. The dimensions are explicit and reported as-is.
 @immutable
-class RuleNode extends BoxNode {
+final class RuleNode extends BoxNode {
   /// Creates a rule of the given explicit [width]/[height]/[depth] (em).
   const RuleNode({
     required this.width,
@@ -509,25 +515,34 @@ class RuleNode extends BoxNode {
 ///    the left side joined to a horizontal `_` stroke along the bottom.
 ///
 /// `\xcancel` carries both [updiagonalstrike] and [downdiagonalstrike].
-enum EncloseNotation {
+@immutable
+final class EncloseNotation {
+  const EncloseNotation._(this.name);
+
   /// A frame on all four sides.
-  box,
+  static const box = EncloseNotation._('box');
 
   /// A diagonal line from bottom-left to top-right.
-  updiagonalstrike,
+  static const updiagonalstrike = EncloseNotation._('updiagonalstrike');
 
   /// A diagonal line from top-left to bottom-right.
-  downdiagonalstrike,
+  static const downdiagonalstrike = EncloseNotation._('downdiagonalstrike');
 
   /// A horizontal strike-through line.
-  horizontalstrike,
+  static const horizontalstrike = EncloseNotation._('horizontalstrike');
 
   /// A top + right border (actuarial angle).
-  actuarial,
+  static const actuarial = EncloseNotation._('actuarial');
 
   /// A Steinmetz phasor angle (`\phase`): a diagonal stroke joined to a
   /// horizontal stroke along the bottom, drawn at the box's lower-left.
-  phase,
+  static const phase = EncloseNotation._('phase');
+
+  /// The name of this value, for debugging.
+  final String name;
+
+  @override
+  String toString() => 'EncloseNotation.$name';
 }
 
 /// A box that draws a background fill, a colored border, and/or strike lines
@@ -547,7 +562,7 @@ enum EncloseNotation {
 /// border-box`); the strikes run corner-to-corner of the box (the horizontal
 /// strike runs across the x-height line).
 @immutable
-class EncloseNode extends BoxNode {
+final class EncloseNode extends BoxNode {
   /// Creates an enclose node decorating [child].
   const EncloseNode({
     required this.child,
@@ -610,7 +625,7 @@ class EncloseNode extends BoxNode {
 /// painter draws a placeholder outline of the same dimensions (real async image
 /// loading is out of scope — see [ImageNode] usage in the painter).
 @immutable
-class ImageNode extends BoxNode {
+final class ImageNode extends BoxNode {
   /// Creates an image node sized [width] × ([height] + [depth]) em.
   const ImageNode({
     required this.src,
@@ -659,7 +674,7 @@ class ImageNode extends BoxNode {
 /// values, otherwise they are estimated and the surrounding layout is
 /// approximate.
 @immutable
-class TextRunNode extends BoxNode {
+final class TextRunNode extends BoxNode {
   /// Creates a shaped text run of [text] with the given measured dimensions.
   const TextRunNode({
     required this.text,
@@ -706,7 +721,7 @@ class TextRunNode extends BoxNode {
 
 /// A part of a [TextRunNode] that came from an atom with a source identity.
 @immutable
-class TextRunSource {
+final class TextRunSource {
   /// Ties the UTF-16 range from [start] to [end] of a run to [sourceId].
   const TextRunSource(this.sourceId, this.start, this.end);
 
@@ -730,7 +745,7 @@ class TextRunSource {
 /// children exactly like an [HBox] (max height/depth, summed width), so a
 /// builder can use a [SpanNode] as a colored/classed horizontal group.
 @immutable
-class SpanNode extends BoxNode {
+final class SpanNode extends BoxNode {
   /// Creates a span wrapping [children].
   const SpanNode(
     this.children, {
@@ -797,19 +812,40 @@ class SpanNode extends BoxNode {
 ///    (x≈400000) of the 400em path: anchoring the right edge keeps the head
 ///    visible at the box right while the shaft tail runs off the *left*.
 ///    Mirrors KaTeX's `preserveAspectRatio:"xMaxYMin slice"`.
-enum SvgPreserveAspectRatio {
+@immutable
+final class SvgPreserveAspectRatio {
+  const SvgPreserveAspectRatio._(this.name, this.svgValue);
+
   /// Non-uniform stretch to fill the box exactly.
-  none,
+  static const none = SvgPreserveAspectRatio._('none', 'none');
 
   /// Uniform scale to cover the box, top-left anchored, overflow clipped.
-  xMinYMinSlice,
+  static const xMinYMinSlice = SvgPreserveAspectRatio._(
+    'xMinYMinSlice',
+    'xMinYMin slice',
+  );
 
   /// Uniform scale to cover the box, top-right anchored, overflow clipped.
-  xMaxYMinSlice,
+  static const xMaxYMinSlice = SvgPreserveAspectRatio._(
+    'xMaxYMinSlice',
+    'xMaxYMin slice',
+  );
 
   /// Uniform scale to cover the box, top-center anchored, overflow clipped.
   /// Used by the center piece of stretchy braces (`\overbrace`/`\underbrace`).
-  xMidYMinSlice,
+  static const xMidYMinSlice = SvgPreserveAspectRatio._(
+    'xMidYMinSlice',
+    'xMidYMin slice',
+  );
+
+  /// The name of this value, for debugging.
+  final String name;
+
+  /// The value of SVG's `preserveAspectRatio` attribute.
+  final String svgValue;
+
+  @override
+  String toString() => 'SvgPreserveAspectRatio.$name';
 }
 
 /// A stretchy SVG path: the real geometry for `\sqrt` surds and stacked
@@ -826,7 +862,7 @@ enum SvgPreserveAspectRatio {
 /// ink spans from `-height` (top, above baseline) to `+depth` (bottom). The
 /// consumer maps viewBox-y `[0, viewBoxHeight]` onto box-y `[-height, +depth]`.
 @immutable
-class SvgPathNode extends BoxNode {
+final class SvgPathNode extends BoxNode {
   /// Creates an SVG path slot with resolved geometry.
   const SvgPathNode({
     required this.pathName,

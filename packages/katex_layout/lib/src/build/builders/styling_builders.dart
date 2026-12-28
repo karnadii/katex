@@ -30,11 +30,11 @@ void registerStylingBuilders(Map<String, GroupBuilder> registry) {
   registry['underline'] = (node, options) =>
       _buildUnderline(node as ast.UnderlineNode, options);
   registry['kern'] = (node, options) =>
-      _buildKern(node as ast.KernNode, options);
+      _buildKern(node as ast.KernParseNode, options);
   registry['phantom'] = (node, options) =>
       _buildPhantom(node as ast.PhantomNode, options);
   registry['rule'] = (node, options) =>
-      _buildRule(node as ast.RuleNode, options);
+      _buildRule(node as ast.RuleParseNode, options);
 }
 
 // ---- font ----------------------------------------------------------------
@@ -188,7 +188,7 @@ BoxNode _buildUnderline(ast.UnderlineNode group, Options options) {
 
 // ---- kern ----------------------------------------------------------------
 
-BoxNode _buildKern(ast.KernNode group, Options options) {
+BoxNode _buildKern(ast.KernParseNode group, Options options) {
   final size = calculateSize(group.dimension, options);
   return makeSpan(
     [KernNode(size)],
@@ -210,7 +210,7 @@ BoxNode _buildPhantom(ast.PhantomNode group, Options options) {
 
 // ---- rule ----------------------------------------------------------------
 
-BoxNode _buildRule(ast.RuleNode group, Options options) {
+BoxNode _buildRule(ast.RuleParseNode group, Options options) {
   final width = calculateSize(group.width, options);
   final height = calculateSize(group.height, options);
   final shift = group.shift == null

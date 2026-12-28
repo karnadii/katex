@@ -28,7 +28,7 @@ import 'package:meta/meta.dart';
 /// need the general form; the `symbols/` layer only needed the `mu`-restricted
 /// variant. Units/build layers may later promote this to a shared location.
 @immutable
-class Measurement {
+final class Measurement {
   /// Creates a measurement of [number] in [unit].
   const Measurement(this.number, this.unit);
 
@@ -87,9 +87,11 @@ enum StyleStr {
 
 /// Base of the parse-node AST, mirroring KaTeX's `AnyParseNode` union.
 ///
-/// Every node carries a TeX [mode] and an optional source [loc]ation. Use the
-/// sealed subclass list for exhaustive `switch`es in builders; the [type]
+/// Every node carries a TeX [mode] and an optional source [loc]ation. The [type]
 /// string is the upstream KaTeX discriminant, kept for 1:1 cross-referencing.
+///
+/// Sealed, with one hidden subtype that nobody creates: a `switch` needs a `_`
+/// case, and a node type added later breaks no host.
 sealed class ParseNode {
   const ParseNode({required this.mode, this.loc});
 
@@ -101,6 +103,12 @@ sealed class ParseNode {
 
   /// The KaTeX node `type` string (e.g. `ordgroup`, `supsub`, `genfrac`).
   String get type;
+}
+
+/// Never created. It is not exported, so that a `switch` outside of this package
+/// has to handle node types it does not know.
+abstract final class FutureParseNode extends ParseNode {
+  const FutureParseNode._({required super.mode});
 }
 
 /// Returns [node] cast to `T`, or throws a [ParseError] naming the expected
@@ -689,21 +697,30 @@ final class StylingNode extends ParseNode {
 
 /// How columns are separated/aligned in an array, mirroring KaTeX's
 /// `ColSeparationType` (`align`, `alignat`, `gather`, `small`, `CD`).
-enum ColSeparationType {
+@immutable
+final class ColSeparationType {
+  const ColSeparationType._(this.name);
+
   /// `align`/`aligned` separation.
-  align,
+  static const align = ColSeparationType._('align');
 
   /// `alignat`/`alignedat` separation.
-  alignat,
+  static const alignat = ColSeparationType._('alignat');
 
   /// `gather`/`gathered` separation.
-  gather,
+  static const gather = ColSeparationType._('gather');
 
   /// Small (e.g. `smallmatrix`) separation.
-  small,
+  static const small = ColSeparationType._('small');
 
   /// Commutative-diagram (`CD`) separation.
-  cd,
+  static const cd = ColSeparationType._('cd');
+
+  /// The name of this value, for debugging.
+  final String name;
+
+  @override
+  String toString() => 'ColSeparationType.$name';
 }
 
 /// A column alignment specification in an array's column descriptor.
@@ -712,7 +729,7 @@ enum ColSeparationType {
 /// gap/rule between columns) or an aligned column (`l`/`c`/`r` with optional
 /// pre/post gaps). Represented here as one class with a [separator] flag.
 @immutable
-class AlignSpec {
+final class AlignSpec {
   /// Creates a separator spec (`type: "separator"` in KaTeX), carrying the
   /// literal [separator] text drawn between columns.
   const AlignSpec.separator(this.separator)
@@ -830,9 +847,13 @@ final class ArrayNode extends ParseNode {
 
 /// `kern` — explicit horizontal/vertical space (`\kern`, `\mkern`, …).
 /// Mirrors KaTeX `KernNode`.
-final class KernNode extends ParseNode {
+final class KernParseNode extends ParseNode {
   /// Creates a kern node.
-  const KernNode({required super.mode, required this.dimension, super.loc});
+  const KernParseNode({
+    required super.mode,
+    required this.dimension,
+    super.loc,
+  });
 
   /// The kern dimension.
   final Measurement dimension;
@@ -842,9 +863,9 @@ final class KernNode extends ParseNode {
 }
 
 /// `rule` — a filled rectangle (`\rule`). Mirrors KaTeX `RuleNode`.
-final class RuleNode extends ParseNode {
+final class RuleParseNode extends ParseNode {
   /// Creates a rule node.
-  const RuleNode({
+  const RuleParseNode({
     required super.mode,
     required this.width,
     required this.height,

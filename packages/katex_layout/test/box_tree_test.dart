@@ -276,6 +276,7 @@ void main() {
         EncloseNode() => 'enclose',
         ImageNode() => 'image',
         TextRunNode() => 'textrun',
+        FutureBoxNode() => '',
       };
       expect(label, isNotEmpty);
     }

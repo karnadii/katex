@@ -227,13 +227,13 @@ class MacroExpander implements MacroContext {
       } else if (tok.text == '}') {
         --depth;
         if (depth == -1) {
-          throw ParseError('Extra }', tok);
+          throw ParseError('Extra }', loc: tok.loc);
         }
       } else if (tok.text == 'EOF') {
         throw ParseError(
           'Unexpected end of input in a macro argument, expected '
           "'${isDelimited ? delims[match] : '}'}'",
-          tok,
+          loc: tok.loc,
         );
       }
       if (isDelimited) {
@@ -286,7 +286,7 @@ class MacroExpander implements MacroContext {
         if (delims[i] != tok.text) {
           throw ParseError(
             "Use of the macro doesn't match its definition",
-            tok,
+            loc: tok.loc,
           );
         }
       }
@@ -346,7 +346,7 @@ class MacroExpander implements MacroContext {
           if (i == 0) {
             throw ParseError(
               'Incomplete placeholder at end of macro body',
-              tok,
+              loc: tok.loc,
             );
           }
           tok = tokens[--i]; // next token on stack
@@ -358,7 +358,7 @@ class MacroExpander implements MacroContext {
             final arg = args[int.parse(tok.text) - 1];
             tokens.replaceRange(i, i + 2, arg);
           } else {
-            throw ParseError('Not a valid argument number', tok);
+            throw ParseError('Not a valid argument number', loc: tok.loc);
           }
         }
       }

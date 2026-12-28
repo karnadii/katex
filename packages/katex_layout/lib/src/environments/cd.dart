@@ -129,7 +129,7 @@ ArrayNode parseCD(Parser parser) {
       }
       break;
     } else {
-      throw ParseError(r'Expected \\ or \cr or \end', parser.fetch());
+      throw ParseError(r'Expected \\ or \cr or \end', loc: parser.fetch().loc);
     }
   }
 

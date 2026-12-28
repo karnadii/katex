@@ -610,10 +610,13 @@ SymbolParseNode _checkDelimiter(ParseNode delim, FunctionContext context) {
   } else if (symDelim != null) {
     throw ParseError(
       "Invalid delimiter '${symDelim.text}' after '${context.funcName}'",
-      context.token,
+      loc: context.token?.loc,
     );
   } else {
-    throw ParseError("Invalid delimiter type '${delim.type}'", context.token);
+    throw ParseError(
+      "Invalid delimiter type '${delim.type}'",
+      loc: context.token?.loc,
+    );
   }
 }
 
@@ -717,7 +720,10 @@ void _registerDelimiters() {
       handler: (context, args, optArgs) {
         final delim = _checkDelimiter(args[0], context);
         if (context.parser.leftrightDepth == 0) {
-          throw ParseError(r'\middle without preceding \left', context.token);
+          throw ParseError(
+            r'\middle without preceding \left',
+            loc: context.token?.loc,
+          );
         }
         return MiddleNode(mode: context.parser.mode, delim: delim.text);
       },
@@ -1281,7 +1287,7 @@ void _registerKern() {
             }
           }
         }
-        return KernNode(mode: parser.mode, dimension: size.value);
+        return KernParseNode(mode: parser.mode, dimension: size.value);
       },
     ),
   );
@@ -1842,7 +1848,7 @@ final RegExp _controlSequenceForbidden = RegExp(r'^(?:[\\{}$&#^_]|EOF)$');
 String _checkControlSequence(Token tok) {
   final name = tok.text;
   if (_controlSequenceForbidden.hasMatch(name)) {
-    throw ParseError('Expected a control sequence', tok);
+    throw ParseError('Expected a control sequence', loc: tok.loc);
   }
   return name;
 }
@@ -1899,11 +1905,14 @@ void _registerDef() {
           }
           final fn = parser.parseFunction(null, null);
           if (fn is! InternalNode) {
-            throw ParseError('Invalid token after macro prefix', token);
+            throw ParseError(
+              'Invalid token after macro prefix',
+              loc: token.loc,
+            );
           }
           return fn;
         }
-        throw ParseError('Invalid token after macro prefix', token);
+        throw ParseError('Invalid token after macro prefix', loc: token.loc);
       },
     ),
   );
@@ -1923,7 +1932,7 @@ void _registerDef() {
         var tok = gullet.popToken();
         final name = tok.text;
         if (_controlSequenceForbidden.hasMatch(name)) {
-          throw ParseError('Expected a control sequence', tok);
+          throw ParseError('Expected a control sequence', loc: tok.loc);
         }
 
         var numArgs = 0;
@@ -2196,7 +2205,7 @@ void _registerRule() {
         final shift = optArgs[0];
         final width = _assertSize(args[0]);
         final height = _assertSize(args[1]);
-        return RuleNode(
+        return RuleParseNode(
           mode: context.parser.mode,
           width: width.value,
           height: height.value,

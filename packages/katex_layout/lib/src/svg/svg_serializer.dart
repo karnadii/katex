@@ -159,6 +159,8 @@ class _SvgSerializer {
         _writeImage(node);
       case TextRunNode():
         _writeTextRun(node);
+      case FutureBoxNode():
+        break;
     }
   }
 
@@ -475,24 +477,11 @@ class _SvgSerializer {
     final w = node.width * fontSize;
     final h = (node.height + node.depth) * fontSize;
     final y = -node.height * fontSize;
-    final par = switch (node.preserveAspectRatio) {
-      SvgPreserveAspectRatio.none => 'none',
-      // KaTeX uses "xMinYMin slice" for the surd and left-pointing arrows:
-      // uniform cover, top-left anchored, overflow clipped to the box.
-      SvgPreserveAspectRatio.xMinYMinSlice => 'xMinYMin slice',
-      // "xMaxYMin slice" for right-pointing arrows: uniform cover, top-RIGHT
-      // anchored so the arrowhead at x≈400000 stays visible at the box's right
-      // edge; the long shaft tail runs off the left and is clipped.
-      SvgPreserveAspectRatio.xMaxYMinSlice => 'xMaxYMin slice',
-      // "xMidYMin slice" for the center piece of a stretchy brace: uniform
-      // cover, top-center anchored so the brace's central tooth stays centered.
-      SvgPreserveAspectRatio.xMidYMinSlice => 'xMidYMin slice',
-    };
     _buf
       ..write('<svg x="0" y="${_num(y)}" ')
       ..write('width="${_num(w)}" height="${_num(h)}" ')
       ..write('viewBox="${_escapeAttr(node.viewBox)}" ')
-      ..write('preserveAspectRatio="$par">')
+      ..write('preserveAspectRatio="${node.preserveAspectRatio.svgValue}">')
       ..write('<path d="${_escapeAttr(path)}"/>')
       ..write('</svg>');
   }

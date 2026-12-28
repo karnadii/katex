@@ -13,11 +13,8 @@ import 'package:katex_layout/src/parse/token.dart';
 /// Receives an [errorCode], a human-readable [errorMsg], and an optional
 /// [token], and returns `true`/`false`/`"ignore"`/`"warn"`/`"error"` (as
 /// [bool]/[String]) or `null`/`void` to mean "no further processing".
-typedef StrictFunction = Object? Function(
-  String errorCode,
-  String errorMsg,
-  Token? token,
-);
+typedef StrictFunction =
+    Object? Function(String errorCode, String errorMsg, Token? token);
 
 /// A user-supplied trust callback. Receives the trust [context] and returns
 /// whether the (potentially dangerous) input should be trusted.
@@ -190,7 +187,7 @@ class Settings {
       throw ParseError(
         "LaTeX-incompatible input and strict mode is set to 'error': "
         '$errorMsg [$errorCode]',
-        token,
+        loc: token?.loc,
       );
     }
     _warnStrict(strict, errorCode, errorMsg);

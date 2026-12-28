@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:katex_layout/internals.dart';
 import 'package:katex_layout/katex_layout.dart';
 import 'package:test/test.dart';
 
@@ -58,6 +59,7 @@ List<BoxNode> _flatten(BoxNode node) {
     case SvgPathNode():
     case ImageNode():
     case TextRunNode():
+    case FutureBoxNode():
       break;
   }
   return out;
@@ -1124,7 +1126,7 @@ void main() {
     test('trust:true renders the content', () {
       final root = renderToBox(
         r'\htmlClass{foo}{x}',
-        options: const KatexOptions(displayMode: true, trust: true),
+        options: const KatexOptions(displayMode: true, trust: KatexTrust.all),
       );
       final reds = _flatten(root)
           .whereType<SpanNode>()
@@ -1475,6 +1477,7 @@ void main() {
           case SvgPathNode():
           case ImageNode():
           case TextRunNode():
+          case FutureBoxNode():
             break;
         }
       }

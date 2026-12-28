@@ -1,45 +1,42 @@
-/// A pure-Dart port of KaTeX.
+/// KaTeX in pure Dart: parses LaTeX math and lays it out, with no Flutter
+/// dependency.
 ///
-/// Parses LaTeX math into a backend-agnostic box tree ([BoxNode]) and
-/// serializes it to SVG. No Flutter dependency.
-///
-/// See `PLAN.md` and `tickets/BOARD.md` at the repo root for status.
+/// * [renderToSvg] returns a self-contained SVG.
+/// * [renderToBox] returns the layout, a tree of [BoxNode]s, for a backend of
+///   your own. The `flutter_katex` package paints it.
+/// * [parseToNodes] and [renderNodesToBox] are the two halves of [renderToBox],
+///   for tools that read or change the parse tree in between.
 library;
 
 import 'package:katex_layout/src/ast/parse_node.dart' show ParseNode;
 import 'package:katex_layout/src/box/box_node.dart';
 import 'package:katex_layout/src/build/build_expression.dart';
 import 'package:katex_layout/src/build/katex_options.dart';
+import 'package:katex_layout/src/parse/parse_error.dart';
 import 'package:katex_layout/src/parse/parse_tree.dart';
 import 'package:katex_layout/src/svg/svg_serializer.dart';
-import 'package:katex_layout/src/symbols/symbols.dart' show Group, Mode, Symbols;
+import 'package:katex_layout/src/symbols/symbols.dart'
+    show Group, Mode, Symbols;
 
-// ---------------------------------------------------------------------------
-// Public exports — the parse tree and box tree models, render options, and
-// parse errors.
-// ---------------------------------------------------------------------------
-
-// The parse-node hierarchy is part of the public model: consumers build trees
-// of these nodes by hand and hand them to renderNodesToBox (ADR-002). The
-// parse-level KernNode/RuleNode are hidden because the box tree already exports
-// box-level types with those names; the two are distinct kinds of node.
-export 'package:katex_layout/src/ast/parse_node.dart' hide KernNode, RuleNode;
-export 'package:katex_layout/src/box/box_node.dart';
+// The parse tree. Hidden are the nodes that only live while the parser runs.
+export 'package:katex_layout/src/ast/parse_node.dart'
+    hide
+        ColorTokenNode,
+        EnvironmentNode,
+        FutureParseNode,
+        InfixNode,
+        InternalNode,
+        LeftRightRightNode,
+        RawNode,
+        SizeNode,
+        assertNodeType;
+export 'package:katex_layout/src/box/box_node.dart' hide FutureBoxNode;
 export 'package:katex_layout/src/build/katex_options.dart' show KatexOptions;
-// Font identity + per-glyph metrics types are part of the public box-tree model
-// (GlyphNode carries a KatexFont / CharacterMetrics); export them so consumers
-// like katex can read them without reaching into src/.
-export 'package:katex_layout/src/font/font_metrics.dart'
-    show CharacterMetrics, Mode;
-export 'package:katex_layout/src/font/font_types.dart'
-    show KatexFont, KatexFontFamily, KatexFontVariant;
-export 'package:katex_layout/src/parse/parse_error.dart' show ParseError;
-// Field types used by public ParseNode constructors (e.g. AtomNode.family and
-// MclassNode.mclass), so callers never have to reach into src/.
-export 'package:katex_layout/src/symbols/symbols.dart' show Group, MathClass;
-// Text the KaTeX fonts have no glyphs for. A backend that can shape and measure
-// text supplies a `TextRunMeasurer` via `KatexOptions.measureTextRun` so the
-// space reserved for a `TextRunNode` matches what it paints.
+export 'package:katex_layout/src/build/policy.dart'
+    show KatexStrict, KatexStrictDetails, KatexTrust, KatexTrustRequest;
+// Text the KaTeX fonts have no glyphs for. A backend that can measure text
+// passes a `TextRunMeasurer` as `KatexOptions.measureTextRun`, so the space
+// reserved for a `TextRunNode` matches what it paints.
 export 'package:katex_layout/src/build/text_run.dart'
     show
         StyledTextRunMeasurer,
@@ -48,30 +45,36 @@ export 'package:katex_layout/src/build/text_run.dart'
         defaultTextRunMeasurer,
         isComplexScript,
         isRtl;
-// Glyph outline paths (font units, y-up) keyed by font name → codepoint, plus
-// the units-per-em they're authored at. Part of the public model so backends
-// that render glyphs as filled paths (e.g. the SVG serializer, or an external
-// consumer that paints outlines) don't need to reach into src/.
+export 'package:katex_layout/src/font/font_metrics.dart'
+    show CharacterMetrics, Mode;
+export 'package:katex_layout/src/font/font_types.dart'
+    show KatexFont, KatexFontFamily, KatexFontVariant;
+export 'package:katex_layout/src/parse/parse_error.dart' show ParseError;
+export 'package:katex_layout/src/parse/source_location.dart'
+    show SourceLocation;
+// Glyph outlines by font name and code point, for a backend that fills paths
+// instead of using the fonts.
 export 'package:katex_layout/src/svg/glyph_paths.g.dart'
     show katexGlyphPaths, katexGlyphUnitsPerEm;
+export 'package:katex_layout/src/symbols/symbols.dart' show Group, MathClass;
 
-/// Parses [tex] into a parse tree without building any boxes.
+/// Parses [tex] into a parse tree, without laying it out.
 ///
-/// Runs lex + macro expansion + parse (via `parseTree`) and returns the
-/// [ParseNode] tree. Use [renderNodesToBox] to turn it into a box tree; this
-/// split lets callers construct or edit parse trees by hand without ever
-/// building a LaTeX string (ADR-002 patch 2, ADR-004).
+/// Pass the tree on to [renderNodesToBox]. In between it can be read or changed,
+/// or built by hand without any LaTeX.
+///
+/// Throws a [ParseError] if [tex] cannot be parsed, also with
+/// [KatexOptions.throwOnError] set to `false`: that option only keeps unknown
+/// commands from throwing here.
 List<ParseNode> parseToNodes(String tex, {KatexOptions? options}) {
   final opts = options ?? const KatexOptions();
   return parseTree(tex, opts.toSettings());
 }
 
-/// Builds a box tree from an already-parsed [nodes] tree.
+/// Lays out an already-parsed [nodes] tree.
 ///
-/// The inverse half of [parseToNodes]: runs the box-building phase
-/// (`buildHTML`/`buildExpression`) over the given parse tree. The returned
-/// node is the root of the box tree; its `height`/`depth`/`width` (in em)
-/// describe the rendered extent.
+/// The `height`, `depth` and `width` of the returned root, in em, are the size of
+/// the formula.
 ///
 /// Set [KatexOptions.maxWidth] (in em) to wrap a long expression onto several
 /// lines; the root is then a [VList] of lines instead of a single row.
@@ -80,39 +83,39 @@ BoxNode renderNodesToBox(List<ParseNode> nodes, {KatexOptions? options}) {
   return buildHTML(nodes, opts.toOptions(), maxWidth: opts.maxWidth);
 }
 
-/// Renders [tex] to a [BoxNode] tree — the primary public API.
+/// Parses [tex] and lays it out.
 ///
-/// Runs the full pipeline: [parseToNodes] (lex + macro-expand + parse) →
-/// [renderNodesToBox] (build the box tree). The returned node is the root of
-/// the box tree; its `height`/`depth`/`width` (in em) describe the rendered
-/// extent.
-///
-/// Set [KatexOptions.maxWidth] (in em) to wrap a long expression onto several
-/// lines; the root is then a [VList] of lines instead of a single row.
-BoxNode renderToBox(String tex, {KatexOptions? options}) =>
-    renderNodesToBox(parseToNodes(tex, options: options), options: options);
+/// [parseToNodes] followed by [renderNodesToBox], except that with
+/// [KatexOptions.throwOnError] set to `false` it never throws a [ParseError]: if
+/// [tex] cannot be parsed, the result shows the source in red.
+BoxNode renderToBox(String tex, {KatexOptions? options}) {
+  final opts = options ?? const KatexOptions();
+  try {
+    return renderNodesToBox(parseToNodes(tex, options: opts), options: opts);
+  } on ParseError {
+    if (opts.throwOnError) rethrow;
+    final color = opts.toSettings().errorColor;
+    return renderNodesToBox(errorTree(tex, color), options: opts);
+  }
+}
 
-/// Renders [tex] to a self-contained SVG string, built on [renderToBox] and the
-/// box-tree SVG serializer (T-012).
+/// Renders [tex] to a self-contained SVG, with the fonts it needs embedded.
 ///
-/// [KatexOptions.fontSize] scales the em → user-unit mapping (1.0 maps to the
-/// serializer's default font size).
+/// [KatexOptions.fontSize] scales the drawing. Invalid input is treated as in
+/// [renderToBox].
 String renderToSvg(String tex, {KatexOptions? options}) {
   final opts = options ?? const KatexOptions();
   final box = renderToBox(tex, options: opts);
   return serializeBox(box, fontSize: defaultFontSize * opts.fontSize);
 }
 
-/// Returns the [Group] of [symbol] in [mode], or `null` when [symbol] is not a known symbol in that mode.
-///
-/// This is the public way to look up a symbol's group without reaching into the generated symbol table.
-Group? symbolGroup(Mode mode, String symbol) => Symbols.table[mode]?[symbol]?.group;
+/// The [Group] of [symbol] in [mode], or `null` if KaTeX does not know it there.
+Group? symbolGroup(Mode mode, String symbol) =>
+    Symbols.table[mode]?[symbol]?.group;
 
-/// Returns the set of symbol names in [mode] whose [Group] is [group].
-///
-/// The returned set is unmodifiable, and is empty when [mode] has no symbols in [group].
-Set<String> symbolsInGroup(Mode mode, Group group) {
-  final table = Symbols.table[mode];
-  if (table == null) return const <String>{};
-  return Set<String>.unmodifiable(table.entries.where((entry) => entry.value.group == group).map((entry) => entry.key));
-}
+/// The names of all symbols of [mode] that are in [group]. Unmodifiable.
+Set<String> symbolsInGroup(Mode mode, Group group) => Set<String>.unmodifiable({
+  for (final MapEntry(:key, :value)
+      in (Symbols.table[mode] ?? const {}).entries)
+    if (value.group == group) key,
+});

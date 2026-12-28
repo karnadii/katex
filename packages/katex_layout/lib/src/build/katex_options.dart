@@ -1,14 +1,9 @@
 /// Public, user-facing options for the top-level `renderToBox`/`renderToSvg`
-/// API, plus the mapping to the internal [Settings] (T-005) and [Options]
-/// (T-010).
-///
-/// This is a small, deliberately-minimal surface (mirroring the subset of
-/// KaTeX's settings that the MVP supports): display vs. inline mode, a base
-/// font size, an optional color, user macros, and error/strict behaviour.
-/// Everything else uses KaTeX's defaults.
+/// API, plus the mapping to the internal [Settings] and [Options].
 library;
 
 import 'package:katex_layout/src/build/options.dart';
+import 'package:katex_layout/src/build/policy.dart';
 import 'package:katex_layout/src/build/text_run.dart';
 import 'package:katex_layout/src/build/style.dart';
 import 'package:katex_layout/src/parse/parse_error.dart' show ParseError;
@@ -20,7 +15,7 @@ import 'package:meta/meta.dart';
 /// Pass an instance to `renderToBox`/`renderToSvg`. All fields are optional;
 /// the defaults match KaTeX (inline mode, no color, throw on error).
 @immutable
-class KatexOptions {
+final class KatexOptions {
   /// Creates render options.
   const KatexOptions({
     this.displayMode = false,
@@ -28,14 +23,14 @@ class KatexOptions {
     this.color,
     this.macros,
     this.throwOnError = true,
-    this.strict = false,
+    this.strict = KatexStrict.ignore,
     this.minRuleThickness = 0.0,
     this.maxSize = double.infinity,
     this.measureTextRun = defaultTextRunMeasurer,
     this.maxWidth = double.infinity,
     this.startingEquationNumber = 1,
     this.leqno = false,
-    this.trust = false,
+    this.trust = KatexTrust.none,
     this.preserveInlineTags = false,
   });
 
@@ -52,16 +47,25 @@ class KatexOptions {
   /// expression, or `null` to inherit.
   final String? color;
 
-  /// Custom macro definitions passed through to the parser, or `null`.
-  final Map<String, Object?>? macros;
+  /// Your own macros by name, or `null`. An argument is written `#1`, as in
+  /// LaTeX.
+  ///
+  /// ```dart
+  /// KatexOptions(macros: {r'\R': r'\mathbb{R}', r'\half': r'\frac{#1}{2}'})
+  /// ```
+  final Map<String, String>? macros;
 
   /// Whether to throw a [ParseError] on invalid input (`true`, the default),
   /// mirroring KaTeX's `throwOnError`.
+  ///
+  /// With `false`, an unknown command shows its name in red among the rest of
+  /// the formula. If the input cannot be parsed at all, `renderToBox` and
+  /// `renderToSvg` show the whole source in red. `parseToNodes` has no tree to
+  /// return in that case, so it always throws.
   final bool throwOnError;
 
-  /// Strict / LaTeX-faithfulness mode, mirroring KaTeX's `strict`. One of a
-  /// [bool], or one of `"ignore"`/`"warn"`/`"error"`.
-  final Object strict;
+  /// What to do with input LaTeX would reject, mirroring KaTeX's `strict`.
+  final KatexStrict strict;
 
   /// Minimum rule (bar) thickness in em, mirroring KaTeX's `minRuleThickness`.
   final double minRuleThickness;
@@ -79,12 +83,9 @@ class KatexOptions {
   /// KaTeX's `leqno`.
   final bool leqno;
 
-  /// Trust potentially-dangerous input (`\\href`, `\\url`,
-  /// `\\includegraphics`, `\\html*`), mirroring KaTeX's `trust`. Off by
-  /// default, like KaTeX: untrusted commands render their names in red
-  /// instead of their content. A host must only enable this for input it
-  /// already trusts — never for editor content.
-  final Object trust;
+  /// Which commands that reach outside of the formula may run, mirroring
+  /// KaTeX's `trust`. None by default, like KaTeX.
+  final KatexTrust trust;
 
   /// First automatic equation number handed out in one render.
   ///
@@ -117,7 +118,7 @@ class KatexOptions {
   ///
   /// **Units:** em, like everything else in the box tree — *not* pixels.
   /// Divide your pixel budget by the px-per-em you render at:
-  /// `maxWidth: availableWidthPx / fontSizePx`. (The `katex` Flutter widget's
+  /// `maxWidth: availableWidthPx / fontSizePx`. (The `flutter_katex` widget's
   /// `Math(softWrap: true)` does this conversion for you.)
   final double maxWidth;
 
@@ -129,16 +130,16 @@ class KatexOptions {
     bool? displayMode,
     double? fontSize,
     String? color,
-    Map<String, Object?>? macros,
+    Map<String, String>? macros,
     bool? throwOnError,
-    Object? strict,
+    KatexStrict? strict,
     double? minRuleThickness,
     double? maxSize,
     TextRunMeasurer? measureTextRun,
     double? maxWidth,
     int? startingEquationNumber,
     bool? leqno,
-    Object? trust,
+    KatexTrust? trust,
     bool? preserveInlineTags,
   }) => KatexOptions(
     displayMode: displayMode ?? this.displayMode,
@@ -203,7 +204,7 @@ class KatexOptions {
     preserveInlineTags,
   );
 
-  static bool _macrosEqual(Map<String, Object?>? a, Map<String, Object?>? b) {
+  static bool _macrosEqual(Map<String, String>? a, Map<String, String>? b) {
     if (identical(a, b)) return true;
     if (a == null || b == null || a.length != b.length) return false;
     for (final entry in a.entries) {
@@ -213,23 +214,26 @@ class KatexOptions {
     }
     return true;
   }
+}
 
+/// The parser and builder settings behind the public options. Not exported.
+extension KatexOptionsInternals on KatexOptions {
   /// Maps these options to the internal parser [Settings].
   Settings toSettings() => Settings(
     displayMode: displayMode,
     leqno: leqno,
-    trust: trust,
+    trust: trustSetting(trust),
     throwOnError: throwOnError,
     macros: macros,
-    strict: strict,
+    strict: strictSetting(strict),
     minRuleThickness: minRuleThickness,
     maxSize: maxSize,
     preserveInlineTags: preserveInlineTags,
   );
 
   /// Builds the initial build-time [Options] for these render options,
-  /// mirroring KaTeX's `buildTree`: displaystyle in [displayMode], else
-  /// textstyle, with the configured color, max-size and min-rule-thickness.
+  /// mirroring KaTeX's `buildTree`: displaystyle in [KatexOptions.displayMode],
+  /// else textstyle, with the configured color, max-size and rule thickness.
   Options toOptions() {
     final settings = toSettings();
     var options = Options.initial(
@@ -239,9 +243,7 @@ class KatexOptions {
       measureTextRun: measureTextRun,
       equationCounter: EquationCounter(startingEquationNumber),
     );
-    if (color != null) {
-      options = options.withColor(color!);
-    }
+    if (color case final color?) options = options.withColor(color);
     return options;
   }
 }

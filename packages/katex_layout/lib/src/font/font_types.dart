@@ -14,24 +14,54 @@ import 'package:meta/meta.dart';
 /// The KaTeX font families.
 ///
 /// Names mirror the `KaTeX_<Family>` prefix of the shipped `.ttf` files.
-enum KatexFontFamily {
-  main('Main'),
-  math('Math'),
-  ams('AMS'),
-  size1('Size1'),
-  size2('Size2'),
-  size3('Size3'),
-  size4('Size4'),
-  caligraphic('Caligraphic'),
-  fraktur('Fraktur'),
-  sansSerif('SansSerif'),
-  script('Script'),
-  typewriter('Typewriter');
+@immutable
+final class KatexFontFamily {
+  const KatexFontFamily._(this.name, this.familyName);
 
-  const KatexFontFamily(this.familyName);
+  /// Upright text and most symbols.
+  static const main = KatexFontFamily._('main', 'Main');
+
+  /// Math italic letters.
+  static const math = KatexFontFamily._('math', 'Math');
+
+  /// The AMS symbols and blackboard bold.
+  static const ams = KatexFontFamily._('ams', 'AMS');
+
+  /// Delimiters and operators, first size.
+  static const size1 = KatexFontFamily._('size1', 'Size1');
+
+  /// Delimiters and operators, second size.
+  static const size2 = KatexFontFamily._('size2', 'Size2');
+
+  /// Delimiters, third size.
+  static const size3 = KatexFontFamily._('size3', 'Size3');
+
+  /// Delimiters, fourth size, and the pieces of taller ones.
+  static const size4 = KatexFontFamily._('size4', 'Size4');
+
+  /// `\mathcal`.
+  static const caligraphic = KatexFontFamily._('caligraphic', 'Caligraphic');
+
+  /// `\mathfrak`.
+  static const fraktur = KatexFontFamily._('fraktur', 'Fraktur');
+
+  /// `\mathsf`.
+  static const sansSerif = KatexFontFamily._('sansSerif', 'SansSerif');
+
+  /// `\mathscr`.
+  static const script = KatexFontFamily._('script', 'Script');
+
+  /// `\mathtt`.
+  static const typewriter = KatexFontFamily._('typewriter', 'Typewriter');
+
+  /// The name of this value, for debugging.
+  final String name;
 
   /// The capitalised family token used in font file / metric keys.
   final String familyName;
+
+  @override
+  String toString() => 'KatexFontFamily.$name';
 }
 
 /// The weight/shape variant of a font file.
@@ -39,9 +69,16 @@ enum KatexFontFamily {
 /// Mirrors the `-<Variant>` suffix of the shipped `.ttf` files. Not every
 /// family ships every variant (e.g. the `Size*` families are regular-only).
 enum KatexFontVariant {
+  /// Upright, normal weight.
   regular('Regular'),
+
+  /// Upright, bold.
   bold('Bold'),
+
+  /// Slanted, normal weight.
   italic('Italic'),
+
+  /// Slanted, bold.
   boldItalic('BoldItalic');
 
   const KatexFontVariant(this.variantName);
@@ -52,10 +89,14 @@ enum KatexFontVariant {
 
 /// A concrete (family, variant) pair identifying a single KaTeX font file.
 @immutable
-class KatexFont {
+final class KatexFont {
+  /// The font file of [family] in [variant].
   const KatexFont(this.family, this.variant);
 
+  /// The family, such as `Main`.
   final KatexFontFamily family;
+
+  /// The weight and slant.
   final KatexFontVariant variant;
 
   /// The `<Family>-<Variant>` key used by the metric map, e.g.

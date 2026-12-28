@@ -29,7 +29,7 @@ import 'package:meta/meta.dart';
 
 /// Measured dimensions of a text run, in em (before the size multiplier).
 @immutable
-class TextRunMetrics {
+final class TextRunMetrics {
   /// Creates metrics for a text run.
   const TextRunMetrics({
     required this.width,
