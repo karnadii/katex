@@ -217,7 +217,7 @@ BoxNode _buildRule(ast.RuleParseNode group, Options options) {
       ? 0.0
       : calculateSize(group.shift!, options);
   return withAtomClass(
-    RuleNode(width: width, height: height - shift, depth: shift),
+    RuleNode(width: width, height: height + shift, depth: -shift),
     'mord',
     options: options,
   );

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:katex_widgets/src/math_box_cache.dart';
 import 'package:katex_widgets/src/math_error.dart';
@@ -65,7 +66,8 @@ class AnimatedMath extends StatefulWidget {
   final Curve curve;
 
   /// Whether to play when the widget is first built and when [tex] or [mode]
-  /// changes. Not used with a [controller].
+  /// changes. When false the formula is shown in full. An external
+  /// [controller] always controls the reveal.
   final bool autoPlay;
 
   /// Plays the animation from 0 to 1, instead of the widget itself.
@@ -200,7 +202,9 @@ class _AnimatedMathState extends State<AnimatedMath>
     _own?.duration = _duration;
     final isOther =
         oldWidget.tex != widget.tex || oldWidget.mode != widget.mode;
-    if (isOther && widget.autoPlay) _own?.forward(from: 0);
+    if (widget.autoPlay && (isOther || !oldWidget.autoPlay)) {
+      _own?.forward(from: 0);
+    }
   }
 
   @override
@@ -217,14 +221,26 @@ class _AnimatedMathState extends State<AnimatedMath>
   }
 
   void _handleStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) widget.onCompleted?.call();
+    if (status != AnimationStatus.completed) return;
+    final callback = widget.onCompleted;
+    if (callback == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controller.isCompleted) callback();
+      });
+    } else {
+      callback();
+    }
   }
 
   Curve get _curve => _curveOf(widget);
 
   /// Every piece takes the same time under a `stepDuration`.
   static Curve _curveOf(AnimatedMath widget) =>
-      widget.stepDuration == null ? widget.curve : Curves.linear;
+      widget.controller != null || widget.stepDuration == null
+      ? widget.curve
+      : Curves.linear;
 
   Duration get _duration {
     final step = widget.stepDuration;
@@ -267,7 +283,9 @@ class _AnimatedMathState extends State<AnimatedMath>
     throwOnError: widget.throwOnError,
     onError: widget.onError,
     cache: widget.cache,
-    animationMode: widget.mode,
+    animationMode: _own != null && !widget.autoPlay
+        ? MathAnimationMode.none
+        : widget.mode,
     progress: _progress,
   );
 }

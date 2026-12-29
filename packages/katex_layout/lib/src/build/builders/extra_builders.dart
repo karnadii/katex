@@ -12,6 +12,7 @@ import 'package:katex_layout/src/ast/parse_node.dart' as ast;
 import 'package:katex_layout/src/box/box_node.dart';
 import 'package:katex_layout/src/build/build_common.dart';
 import 'package:katex_layout/src/build/build_expression.dart';
+import 'package:katex_layout/src/build/builders/text_run_builder.dart';
 import 'package:katex_layout/src/build/builders/units.dart';
 import 'package:katex_layout/src/build/options.dart';
 import 'package:katex_layout/src/build/style.dart';
@@ -149,15 +150,17 @@ BoxNode _buildVphantom(ast.VphantomParseNode group, Options options) {
 }
 
 // ---- smash ----------------------------------------------------------------
-// Faithful spacing (TeX treats \smash like an ord). NOTE: the box-node model
-// cannot under-report a child's height/depth without a new field/subclass
-// (forbidden by T-039), so the height/depth zeroing of \smash is not applied
-// here — the content is rendered with its natural extent. The horizontal
-// layout is unaffected; this is a documented dimension-accuracy limitation.
-
 BoxNode _buildSmash(ast.SmashParseNode group, Options options) {
   final inner = buildGroup(group.body, options);
-  return withAtomClass(makeFragment([inner]), 'mord', options: options);
+  return withAtomClass(
+    HBoxNode(
+      [inner],
+      smashHeight: group.smashHeight,
+      smashDepth: group.smashDepth,
+    ),
+    'mord',
+    options: options,
+  );
 }
 
 // ---- lap ------------------------------------------------------------------
@@ -591,8 +594,8 @@ BoxNode _buildVerb(ast.VerbParseNode group, Options options) {
   final text = group.body.replaceAll(' ', group.star ? '␣' : ' ');
   final newOptions = options.havingStyle(options.style.text());
   final body = <BoxNode>[];
-  for (var i = 0; i < text.length; i++) {
-    var c = text[i];
+  for (final rune in text.runes) {
+    var c = String.fromCharCode(rune);
     if (c == '~') {
       c = ' ';
     }
@@ -602,9 +605,10 @@ BoxNode _buildVerb(ast.VerbParseNode group, Options options) {
       group.mode,
       options: newOptions,
     );
-    if (glyph != null) {
-      body.add(glyph);
+    if (glyph == null) {
+      return buildVerbatimRun(text.replaceAll('~', ' '), newOptions);
     }
+    body.add(glyph);
   }
   return withAtomClass(
     makeSpan(body, classes: const ['text'], options: newOptions),

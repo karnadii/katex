@@ -71,6 +71,17 @@ class MacroExpander implements MacroContext {
   /// Running count of expansions, checked against [Settings.maxExpand].
   int expansionCount;
 
+  // Count token copies as well as expansions. Recursive substitution can
+  // double the argument on every step before maxExpand is reached.
+  int _remainingTokens = 1000000;
+
+  void _chargeTokens(int count) {
+    _remainingTokens -= count;
+    if (_remainingTokens < 0) {
+      throw KatexParseException('Macro expansion token limit exceeded');
+    }
+  }
+
   /// The lexer feeding tokens. Reset by [feed].
   late Lexer lexer;
 
@@ -336,6 +347,7 @@ class MacroExpander implements MacroContext {
     }
     countExpansion(1);
     var tokens = expansion.tokens;
+    _chargeTokens(tokens.length);
     final args = consumeArgs(expansion.numArgs, expansion.delimiters);
     if (expansion.numArgs > 0) {
       // paste arguments in place of the placeholders
@@ -363,6 +375,7 @@ class MacroExpander implements MacroContext {
               );
             }
             final arg = args[index];
+            _chargeTokens(arg.length);
             tokens.replaceRange(i, i + 2, arg);
           } else {
             throw KatexParseException(

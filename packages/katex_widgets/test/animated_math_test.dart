@@ -16,6 +16,7 @@ Future<({ByteData rgba, int width, int height})> _rasterizeReveal(
   required MathAnimationMode mode,
   required double t,
   double fontSize = 40,
+  bool halo = false,
 }) async {
   final root = renderToBox(tex);
   final size = boxSizePxPadded(root, fontSize);
@@ -39,6 +40,8 @@ Future<({ByteData rgba, int width, int height})> _rasterizeReveal(
                   root,
                   fontSize: fontSize,
                   inkPadEm: KatexBoxPainter.inkOverflowPadEm,
+                  haloColor: halo ? Colors.red : null,
+                  haloWidth: halo ? 3 : 0,
                   animationMode: mode,
                   progress: AlwaysStoppedAnimation<double>(t),
                 ),
@@ -134,6 +137,41 @@ void main() {
     final size = tester.getSize(find.byType(AnimatedMath));
     expect(size.width, greaterThan(0));
     expect(size.height, greaterThan(0));
+  });
+
+  testWidgets('zero duration allows parent rebuild', (tester) async {
+    var done = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, update) => AnimatedMath(
+            'x',
+            duration: Duration.zero,
+            onCompleted: () => update(() => done = true),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(done, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a halo does not reveal a phantom rule', (tester) async {
+    final image = await _rasterizeReveal(
+      tester,
+      r'\phantom{\rule{1em}{1em}}',
+      mode: MathAnimationMode.fadeIn,
+      t: 1,
+      halo: true,
+    );
+    final area = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    expect(_inkCount(image, region: area), 0);
   });
 
   testWidgets('fires onCompleted when the reveal finishes', (tester) async {

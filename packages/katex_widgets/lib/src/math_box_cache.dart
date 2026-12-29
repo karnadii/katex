@@ -40,6 +40,9 @@ final class MathBoxCache {
   /// paints it in, [fontFamilyFallback] first. Set
   /// [KatexOptions.measureTextRun] to measure it yourself.
   ///
+  /// Treat returned trees as immutable. Call [clear] if the decisions of
+  /// a trust callback or the behavior of a custom measurer change.
+  ///
   /// To fill the cache before a widget is built, pass what the widget will use:
   ///
   /// ```dart
@@ -64,7 +67,7 @@ final class MathBoxCache {
   ) {
     final key = _Key(tex, options, fontFamilyFallback, fontChanges);
     final hit = _entries.remove(key);
-    if (hit != null) return _entries[key] = hit;
+    if (hit != null) return _entries[key.snapshot()] = hit;
     final entry = _build(
       tex,
       identical(options.measureTextRun, defaultTextRunMeasurer)

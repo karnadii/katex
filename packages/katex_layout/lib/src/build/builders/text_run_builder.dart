@@ -14,6 +14,15 @@ import 'package:katex_layout/src/font/font_types.dart';
 import 'package:katex_layout/src/symbols/symbols.dart';
 import 'package:katex_layout/src/symbols/unicode_symbols.dart';
 
+/// Shapes verbatim text as a unit when the typewriter font lacks a glyph.
+BoxNode buildVerbatimRun(String text, Options options) {
+  final characters = [_Character(text, isDrawnByKatex: false)];
+  return buildTextRun(
+    TextRun._(0, 1, characters, rtl: _startsRtl(characters)),
+    options.withTextFontFamily('texttt'),
+  );
+}
+
 /// Neighbouring characters of an expression that are drawn as one string.
 class TextRun {
   TextRun._(this.start, this.end, this._characters, {required this.rtl});

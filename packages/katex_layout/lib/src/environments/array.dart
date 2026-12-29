@@ -645,7 +645,7 @@ void _registerGather() {
       handler: (context, args, optArgs) => _gatherHandler(
         context,
         args,
-        autoTag: false,
+        autoTag: context.envName == 'gather',
         singleRow: false,
         requireDisplayMode: !context.envName.contains('ed'),
       ),

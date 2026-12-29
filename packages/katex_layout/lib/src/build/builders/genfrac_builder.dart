@@ -45,6 +45,7 @@ BoxNode _buildGenfrac(GenfracParseNode group, Options options) {
   newOptions = options.havingStyle(dstyle);
   final denomm = buildGroup(group.denom, newOptions, options);
 
+  final scale = options.sizeMultiplier;
   RuleNode? rule;
   double ruleWidth;
   double ruleSpacing;
@@ -55,12 +56,12 @@ BoxNode _buildGenfrac(GenfracParseNode group, Options options) {
     } else {
       rule = makeLineSpan(options);
     }
-    ruleWidth = rule.height;
-    ruleSpacing = rule.height;
+    ruleWidth = group.barSize == null ? rule.height * scale : rule.height;
+    ruleSpacing = ruleWidth;
   } else {
     rule = null;
     ruleWidth = 0;
-    ruleSpacing = options.fontMetrics().defaultRuleThickness;
+    ruleSpacing = options.fontMetrics().defaultRuleThickness * scale;
   }
 
   // Rule 15b.
@@ -68,18 +69,18 @@ BoxNode _buildGenfrac(GenfracParseNode group, Options options) {
   double clearance;
   double denomShift;
   if (style.size == Style.DISPLAY.size) {
-    numShift = options.fontMetrics()['num1'];
+    numShift = options.fontMetrics()['num1'] * scale;
     clearance = ruleWidth > 0 ? 3 * ruleSpacing : 7 * ruleSpacing;
-    denomShift = options.fontMetrics()['denom1'];
+    denomShift = options.fontMetrics()['denom1'] * scale;
   } else {
     if (ruleWidth > 0) {
-      numShift = options.fontMetrics()['num2'];
+      numShift = options.fontMetrics()['num2'] * scale;
       clearance = ruleSpacing;
     } else {
-      numShift = options.fontMetrics()['num3'];
+      numShift = options.fontMetrics()['num3'] * scale;
       clearance = 3 * ruleSpacing;
     }
-    denomShift = options.fontMetrics()['denom2'];
+    denomShift = options.fontMetrics()['denom2'] * scale;
   }
 
   // KaTeX centers the numerator and denominator within the fraction column
@@ -107,7 +108,7 @@ BoxNode _buildGenfrac(GenfracParseNode group, Options options) {
     );
   } else {
     // Rule 15d.
-    final axisHeight = options.fontMetrics().axisHeight;
+    final axisHeight = options.fontMetrics().axisHeight * scale;
     if ((numShift - numerm.depth) - (axisHeight + 0.5 * ruleWidth) <
         clearance) {
       numShift +=

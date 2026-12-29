@@ -110,6 +110,7 @@ class RenderMath extends RenderBox {
       value.progress?.addListener(markNeedsPaint);
     }
     _ink = value;
+    _painter?.dispose();
     _painter = null;
     markNeedsPaint();
   }
@@ -137,6 +138,12 @@ class RenderMath extends RenderBox {
     progress: _ink.progress,
   );
   KatexBoxPainter? _painter;
+
+  @override
+  void dispose() {
+    _painter?.dispose();
+    super.dispose();
+  }
 
   /// The result of [performLayout].
   late _Fitted _line;
@@ -216,6 +223,7 @@ class RenderMath extends RenderBox {
   @override
   void performLayout() {
     _line = _fit(constraints.maxWidth);
+    _painter?.dispose();
     _painter = null;
     size = constraints.constrain(_line.size);
   }

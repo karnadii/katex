@@ -203,6 +203,16 @@ final class KatexBoxPainter extends CustomPainter {
   // stroked painter must never be reused for the fill pass.
   final Map<_GlyphKey, TextPainter> _haloGlyphCache = {};
 
+  /// Releases native paragraphs retained between paint passes.
+  void dispose() {
+    for (final cache in [_glyphCache, _haloGlyphCache]) {
+      for (final painter in cache.values) {
+        painter.dispose();
+      }
+      cache.clear();
+    }
+  }
+
   /// Current reveal fraction, clamped to [0, 1]; 1.0 when there is no
   /// [progress] animation attached.
   double get _t => (progress?.value ?? 1.0).clamp(0.0, 1.0);
@@ -237,16 +247,24 @@ final class KatexBoxPainter extends CustomPainter {
       return;
     }
 
-    // Collect every paintable leaf as a deferred draw op (its absolute
-    // position/colour already resolved), then reveal the ops one by one — each
-    // fading in over its own [_kRevealWindow] slice of the timeline.
+    if (hasHalo) {
+      _paintReveal(canvas, pad, baselineY, t, _PaintPass.halo);
+    }
+    _paintReveal(canvas, pad, baselineY, t, _PaintPass.fill);
+  }
+
+  void _paintReveal(
+    Canvas canvas,
+    double pad,
+    double baselineY,
+    double t,
+    _PaintPass pass,
+  ) {
     final ops = <_LeafOp>[];
-    _collect(root, pad, baselineY, color, ops, _PaintPass.fill);
+    _collect(root, pad, baselineY, color, ops, pass);
     if (ops.isEmpty) {
       return;
     }
-    // The halo goes down first so the normal fill paints on top of it.
-    if (hasHalo) _paintHaloPass(canvas, pad, baselineY);
     _assignReveal(ops, animationMode);
 
     final n = ops.length;
@@ -323,6 +341,11 @@ final class KatexBoxPainter extends CustomPainter {
     List<_LeafOp> ops,
     _PaintPass pass,
   ) {
+    if (currentColor.a == 0) return;
+    if (node is RuleNode &&
+        (node.width <= 0 || node.height + node.depth <= 0)) {
+      return;
+    }
     switch (node) {
       case GlyphNode():
         ops.add(
@@ -469,6 +492,11 @@ final class KatexBoxPainter extends CustomPainter {
     Color currentColor,
     _PaintPass pass,
   ) {
+    if (currentColor.a == 0) return;
+    if (node is RuleNode &&
+        (node.width <= 0 || node.height + node.depth <= 0)) {
+      return;
+    }
     switch (node) {
       case GlyphNode():
         _paintGlyph(canvas, node, x, baselineY, currentColor, pass);

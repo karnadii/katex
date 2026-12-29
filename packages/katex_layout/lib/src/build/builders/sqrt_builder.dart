@@ -163,45 +163,47 @@ _makeSurd(double height, double contentWidth, Options options) {
   // viewBox x≈834..400000) covers the whole radicand. `slice` keeps the
   // diagonal stroke at the left undistorted; the unused right of the 400000-
   // wide viewBox is clipped to the box.
-  final boxWidth = advanceWidth + contentWidth;
+  final scale = options.sizeMultiplier;
+  final boxWidth = advanceWidth * scale + contentWidth;
   final span = SvgPathNode(
     pathName: sqrtName,
     pathData: pathData,
     viewBoxWidth: 400000,
     viewBoxHeight: viewBoxHeight,
     width: boxWidth,
-    height: texHeight,
+    height: texHeight * scale,
     preserveAspectRatio: SvgPreserveAspectRatio.xMinYMinSlice,
   );
 
   return (
     span: span,
-    height: texHeight,
-    ruleWidth: ruleWidth,
-    advanceWidth: advanceWidth,
+    height: texHeight * scale,
+    ruleWidth: ruleWidth * scale,
+    advanceWidth: advanceWidth * scale,
   );
 }
 
 BoxNode _buildSqrt(SqrtParseNode group, Options options) {
+  final scale = options.sizeMultiplier;
   var innerHeight = 0.0;
   final inner = buildGroup(group.body, options.havingCrampedStyle());
   innerHeight = inner.height;
   if (innerHeight == 0) {
-    innerHeight = options.fontMetrics().xHeight;
+    innerHeight = options.fontMetrics().xHeight * scale;
   }
   final innerDepth = inner.depth;
 
   final metrics = options.fontMetrics();
-  final theta = metrics.defaultRuleThickness;
+  final theta = metrics.defaultRuleThickness * scale;
   var phi = theta;
   if (options.style.id < Style.TEXT.id) {
-    phi = metrics.xHeight;
+    phi = metrics.xHeight * scale;
   }
 
   var lineClearance = theta + phi / 4;
   final minDelimiterHeight = innerHeight + innerDepth + lineClearance + theta;
 
-  final surd = _makeSurd(minDelimiterHeight, inner.width, options);
+  final surd = _makeSurd(minDelimiterHeight / scale, inner.width, options);
   final img = surd.span;
   // KaTeX `img.height` is the surd's `texHeight`, not the glyph font height.
   final imgHeight = surd.height;

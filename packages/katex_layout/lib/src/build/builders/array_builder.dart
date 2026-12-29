@@ -50,11 +50,11 @@ BoxNode _buildArray(ArrayParseNode group, Options options) {
   final arrayRuleWidth = options.fontMetrics()['arrayRuleWidth'];
   final ruleThickness = options.floorRuleThickness(arrayRuleWidth);
 
-  final pt = 1 / options.fontMetrics().ptPerEm;
+  final pt = options.sizeMultiplier / options.fontMetrics().ptPerEm;
   var arraycolsep = 5 * pt;
   if (group.colSeparationType == ColumnSeparationType.small) {
     final localMultiplier = options.havingStyle(Style.SCRIPT).sizeMultiplier;
-    arraycolsep = 0.2778 * (localMultiplier / options.sizeMultiplier);
+    arraycolsep = 0.2778 * localMultiplier;
   }
 
   // CD rows are spaced 3ex apart (KaTeX array.ts), not the 12pt of
@@ -131,7 +131,9 @@ BoxNode _buildArray(ArrayParseNode group, Options options) {
     }
   }
 
-  final offset = totalHeight / 2 + options.fontMetrics().axisHeight;
+  final offset =
+      totalHeight / 2 +
+      options.fontMetrics().axisHeight * options.sizeMultiplier;
   final colDescriptions = group.cols ?? const <AlignSpec>[];
   final cols = <BoxNode>[];
 

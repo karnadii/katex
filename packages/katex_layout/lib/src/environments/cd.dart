@@ -165,6 +165,9 @@ ArrayParseNode parseCD(Parser parser) {
         // Now collect parse nodes into an arrow.
         // The character after `@` defines the arrow type.
         j += 1;
+        if (j >= rowNodes.length) {
+          throw KatexParseException('Missing CD arrow after @');
+        }
         final arrowChar = _assertSymbolNode(rowNodes[j]).text;
 
         // Create two empty label nodes. We may or may not use them.
@@ -234,6 +237,9 @@ ArrayParseNode parseCD(Parser parser) {
     } else {
       // Odd-numbered rows consist of: vert arrow, empty cell, ...
       // vert arrow. Remove the empty cell placed at the beginning of `row`.
+      if (row.isEmpty) {
+        throw KatexParseException('Expected a vertical CD arrow');
+      }
       row.removeAt(0);
     }
     row = <StylingParseNode>[];

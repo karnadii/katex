@@ -25,6 +25,7 @@ import 'package:katex_layout/src/build/build_expression.dart'
 import 'package:katex_layout/src/build/options.dart';
 import 'package:katex_layout/src/build/style.dart';
 import 'package:katex_layout/src/font/font_metrics.dart';
+import 'package:katex_layout/src/parse/parse_error.dart';
 import 'package:katex_layout/src/svg/svg_geometry.g.dart' as geom;
 import 'package:katex_layout/src/symbols/symbols.dart';
 
@@ -63,7 +64,7 @@ CharacterMetrics _getMetrics(String symbol, String font, ParseMode mode) {
   final replace = entry?.replace ?? symbol;
   final metrics = getCharacterMetrics(replace, font, mode);
   if (metrics == null) {
-    throw StateError('Unsupported symbol $symbol and font size $font.');
+    throw KatexParseException('Unsupported delimiter $symbol in $font');
   }
   return metrics;
 }

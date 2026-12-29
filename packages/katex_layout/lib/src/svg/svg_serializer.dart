@@ -431,7 +431,8 @@ class _SvgSerializer {
     if (hasColor || classes.isNotEmpty) {
       _buf.write('<g');
       if (hasColor) {
-        _buf.write(' fill="${_escapeAttr(node.color!)}"');
+        final color = _escapeAttr(node.color!);
+        _buf.write(' fill="$color" color="$color"');
       }
       _buf
         ..write(classes)
@@ -542,7 +543,14 @@ class _SvgSerializer {
     return s;
   }
 
+  // XML 1.0 excludes control characters and isolated UTF-16 surrogates.
+  static final _invalidXml = RegExp(
+    r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]',
+    unicode: true,
+  );
+
   String _escapeText(String s) => s
+      .replaceAll(_invalidXml, '\uFFFD')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;');

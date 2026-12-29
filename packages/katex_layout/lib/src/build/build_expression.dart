@@ -181,7 +181,19 @@ List<BoxNode> buildExpression(
   var next = 0;
   void buildUpTo(int end) {
     for (; next < end; next++) {
-      groups.add(buildGroup(expression[next], options));
+      final node = expression[next];
+      final box = buildGroup(node, options);
+      // Style declarations change the atoms, not their spacing boundaries.
+      if (box is HBoxNode &&
+          (node is ColorParseNode ||
+              node is StylingParseNode ||
+              node is SizingParseNode ||
+              node is PhantomParseNode ||
+              node is HrefParseNode)) {
+        groups.addAll(box.children);
+      } else {
+        groups.add(box);
+      }
     }
   }
 
@@ -278,6 +290,14 @@ BoxNode buildHTML(
   Options options, {
   double maxWidth = double.infinity,
 }) {
+  if (tree.any(
+    (node) =>
+        node is ColorParseNode ||
+        node is StylingParseNode ||
+        node is SizingParseNode,
+  )) {
+    tree = _splitDeclarations(tree).toList();
+  }
   // Fast path: no top-level line break and no width budget. Identical to the
   // original buildHTML.
   if (!_hasTopLevelNewLine(tree) && !maxWidth.isFinite) {
@@ -294,6 +314,52 @@ BoxNode buildHTML(
     );
   }
   return _buildHTMLWithLineBreaks(tree, options, maxWidth);
+}
+
+// Split only transparent declarations. Braced subexpressions remain atomic.
+Iterable<ParseNode> _splitDeclarations(List<ParseNode> tree) sync* {
+  for (final node in tree) {
+    final body = switch (node) {
+      ColorParseNode(:final body) ||
+      StylingParseNode(:final body) ||
+      SizingParseNode(:final body) => body,
+      _ => null,
+    };
+    if (body == null) {
+      yield node;
+      continue;
+    }
+    final part = <ParseNode>[];
+    ParseNode wrap() => switch (node) {
+      ColorParseNode() => ColorParseNode(
+        mode: node.mode,
+        color: node.color,
+        body: part.toList(),
+      ),
+      StylingParseNode() => StylingParseNode(
+        mode: node.mode,
+        style: node.style,
+        resetFont: node.resetFont,
+        body: part.toList(),
+      ),
+      SizingParseNode() => SizingParseNode(
+        mode: node.mode,
+        size: node.size,
+        body: part.toList(),
+      ),
+      _ => node,
+    };
+    for (final child in _splitDeclarations(body)) {
+      if (child is CrParseNode && child.newLine) {
+        if (part.isNotEmpty) yield wrap();
+        part.clear();
+        yield child;
+      } else {
+        part.add(child);
+      }
+    }
+    if (part.isNotEmpty) yield wrap();
+  }
 }
 
 // Whether [tree] contains a top-level `cr` node that produces a line break.

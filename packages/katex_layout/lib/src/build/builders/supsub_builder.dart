@@ -98,6 +98,7 @@ BoxNode buildSupSub(
   final builtBase = buildGroup(valueBase, options);
 
   final metrics = options.fontMetrics();
+  final scale = options.sizeMultiplier;
 
   var supShift = 0.0;
   var subShift = 0.0;
@@ -113,9 +114,7 @@ BoxNode buildSupSub(
     if (!isCharBox) {
       supShift =
           builtBase.height -
-          newOptions.fontMetrics()['supDrop'] *
-              newOptions.sizeMultiplier /
-              options.sizeMultiplier;
+          newOptions.fontMetrics()['supDrop'] * newOptions.sizeMultiplier;
     }
   }
 
@@ -125,27 +124,25 @@ BoxNode buildSupSub(
     if (!isCharBox) {
       subShift =
           builtBase.depth +
-          newOptions.fontMetrics()['subDrop'] *
-              newOptions.sizeMultiplier /
-              options.sizeMultiplier;
+          newOptions.fontMetrics()['subDrop'] * newOptions.sizeMultiplier;
     }
   }
 
   // Rule 18c: minimum sup shift.
   final double minSupShift;
   if (options.style == Style.DISPLAY) {
-    minSupShift = metrics['sup1'];
+    minSupShift = metrics['sup1'] * scale;
   } else if (options.style.cramped) {
-    minSupShift = metrics['sup3'];
+    minSupShift = metrics['sup3'] * scale;
   } else {
-    minSupShift = metrics['sup2'];
+    minSupShift = metrics['sup2'] * scale;
   }
 
   // scriptspace is a font-size-independent size, so scale it appropriately for
   // use as the marginRight (KaTeX: `makeEm((0.5 / ptPerEm) / multiplier)`). It
   // is appended as a trailing kern to every script row, matching KaTeX's
   // `marginRight` on each vlist child.
-  final marginRight = (0.5 / metrics.ptPerEm) / options.sizeMultiplier;
+  final marginRight = 0.5 / metrics.ptPerEm;
 
   // KaTeX's `base instanceof SymbolNode` check: in this port a single-symbol
   // base is a `mord` span wrapping one GlyphNode (our ord builders tag the
@@ -166,15 +163,15 @@ BoxNode buildSupSub(
   if (supm != null && subm != null) {
     supShift = math.max(
       math.max(supShift, minSupShift),
-      supm.depth + 0.25 * metrics.xHeight,
+      supm.depth + 0.25 * metrics.xHeight * scale,
     );
-    subShift = math.max(subShift, metrics['sub2']);
+    subShift = math.max(subShift, metrics['sub2'] * scale);
 
-    final ruleWidth = metrics.defaultRuleThickness;
+    final ruleWidth = metrics.defaultRuleThickness * scale;
     final maxWidth = 4 * ruleWidth;
     if ((supShift - supm.depth) - (subm.height - subShift) < maxWidth) {
       subShift = maxWidth - (supShift - supm.depth) + subm.height;
-      final psi = 0.8 * metrics.xHeight - (supShift - supm.depth);
+      final psi = 0.8 * metrics.xHeight * scale - (supShift - supm.depth);
       if (psi > 0) {
         supShift += psi;
         subShift -= psi;
@@ -196,8 +193,8 @@ BoxNode buildSupSub(
     );
   } else if (subm != null) {
     subShift = math.max(
-      math.max(subShift, metrics['sub1']),
-      subm.height - 0.8 * metrics.xHeight,
+      math.max(subShift, metrics['sub1'] * scale),
+      subm.height - 0.8 * metrics.xHeight * scale,
     );
     supsub = makeVList(
       positionType: VListPositionType.shift,
@@ -211,7 +208,7 @@ BoxNode buildSupSub(
   } else if (supm != null) {
     supShift = math.max(
       math.max(supShift, minSupShift),
-      supm.depth + 0.25 * metrics.xHeight,
+      supm.depth + 0.25 * metrics.xHeight * scale,
     );
     supsub = makeVList(
       positionType: VListPositionType.shift,

@@ -51,6 +51,20 @@ void main() {
       expect(cache.length, 0);
     });
 
+    test('cache hits retain independent keys after caller mutation', () {
+      final cache = MathBoxCache(maxEntries: 1);
+      final macros = {'a': 'b'};
+      final fonts = ['First'];
+      final options = KatexOptions(macros: macros);
+      for (var i = 0; i < 2; i++) {
+        cache.resolve('x', options: options, fontFamilyFallback: fonts);
+      }
+      macros.clear();
+      fonts.clear();
+      cache.resolve('y');
+      expect(cache.length, 1);
+    });
+
     test('mutating a macros map afterwards cannot serve a stale tree', () {
       final cache = MathBoxCache();
       final macros = <String, String>{r'\R': 'a'};

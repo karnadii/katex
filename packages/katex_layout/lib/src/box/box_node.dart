@@ -189,7 +189,17 @@ final class GlyphNode extends BoxNode {
 @immutable
 final class HBoxNode extends BoxNode {
   /// Creates a horizontal box wrapping [children].
-  const HBoxNode(this.children);
+  const HBoxNode(
+    this.children, {
+    this.smashHeight = false,
+    this.smashDepth = false,
+  });
+
+  /// Ignore the extent above the baseline without clipping the ink.
+  final bool smashHeight;
+
+  /// Ignore the extent below the baseline without clipping the ink.
+  final bool smashDepth;
 
   /// The boxes laid out left-to-right; may include [KernNode]s.
   final List<BoxNode> children;
@@ -198,10 +208,10 @@ final class HBoxNode extends BoxNode {
   double get width => _sumWidth(children);
 
   @override
-  double get height => _maxHeight(children);
+  double get height => smashHeight ? 0 : _maxHeight(children);
 
   @override
-  double get depth => _maxDepth(children);
+  double get depth => smashDepth ? 0 : _maxDepth(children);
 
   @override
   String toString() => 'HBox(${children.length} children, $_dims)';

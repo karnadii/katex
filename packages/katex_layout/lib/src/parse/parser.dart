@@ -656,9 +656,23 @@ class Parser {
     return result;
   }
 
+  int _groupDepth = 0;
+
   /// Parses an ordinary group: a single nucleus, a braced expression, or an
   /// implicit group (a function invocation).
   ParseNode? parseGroup(String name, [String? breakOnTokenText]) {
+    if (_groupDepth >= 128) {
+      throw KatexParseException('Maximum group depth exceeded');
+    }
+    _groupDepth++;
+    try {
+      return _parseGroup(name, breakOnTokenText);
+    } finally {
+      _groupDepth--;
+    }
+  }
+
+  ParseNode? _parseGroup(String name, String? breakOnTokenText) {
     final firstToken = fetch();
     final text = firstToken.text;
 
@@ -925,7 +939,7 @@ final RegExp _sizeArgRegex = RegExp(
   r'^[-+]? *(?:$|\d+|\d+\.\d*|\.\d*) *[a-z]{0,2} *$',
 );
 final RegExp _sizeMatchRegex = RegExp(
-  r'([-+]?) *(\d+(?:\.\d*)?|\.\d+) *([a-z]{2})',
+  r'^ *([-+]?) *(\d+(?:\.\d*)?|\.\d+) *([a-z]{2}) *$',
 );
 final RegExp _verbRegex = RegExp(r'^\\verb[^a-zA-Z]');
 

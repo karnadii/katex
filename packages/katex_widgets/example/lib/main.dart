@@ -118,7 +118,7 @@ class GalleryPage extends StatelessWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: kGallery.length,
-              separatorBuilder: (_, __) => const Divider(height: 32),
+              separatorBuilder: (_, _) => const Divider(height: 32),
               itemBuilder: (context, index) =>
                   _GalleryRow(entry: kGallery[index]),
             ),

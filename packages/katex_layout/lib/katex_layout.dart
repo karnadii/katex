@@ -81,7 +81,7 @@ List<ParseNode> parseToNodes(
 /// the formula.
 ///
 /// Set [KatexOptions.maxWidth] (in em) to wrap a long expression onto several
-/// lines; the root is then a [VListNode] of lines instead of a single row.
+/// lines; the root [SpanNode] then contains a [VListNode] of lines.
 BoxNode renderNodesToBox(
   List<ParseNode> nodes, {
   KatexOptions options = const KatexOptions(),
