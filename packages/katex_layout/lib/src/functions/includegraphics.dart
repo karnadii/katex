@@ -25,17 +25,17 @@ const Set<String> _validUnits = <String>{
 // Port of KaTeX's `sizeData` (includegraphics.ts): parses a size string into a
 // Measurement. A bare number defaults to `bp` (per the graphix package).
 Measurement _sizeData(String str) {
-  if (RegExp(r'^[-+]? *(\d+(\.\d*)?|\.\d+)$').hasMatch(str)) {
-    return Measurement(double.parse(str), 'bp');
-  }
   final match = RegExp(
-    r'([-+]?) *(\d+(?:\.\d*)?|\.\d+) *([a-z]{2})',
-  ).firstMatch(str);
+    r'^([-+]?)(\d+(?:\.\d*)?|\.\d+) *([a-z]{2})?$',
+  ).firstMatch(str.trim());
   if (match == null) {
     throw KatexParseException("Invalid size: '$str' in \\includegraphics");
   }
   final number = double.parse('${match.group(1)}${match.group(2)}');
-  final unit = match.group(3)!;
+  if (!number.isFinite) {
+    throw KatexParseException("Invalid size: '$str' in \\includegraphics");
+  }
+  final unit = match.group(3) ?? 'bp';
   if (!_validUnits.contains(unit)) {
     throw KatexParseException("Invalid unit: '$unit' in \\includegraphics.");
   }

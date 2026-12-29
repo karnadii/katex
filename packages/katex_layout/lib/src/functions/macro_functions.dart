@@ -231,7 +231,11 @@ String _newcommand(
     if (!RegExp(r'^\s*[0-9]+\s*$').hasMatch(text)) {
       throw KatexParseException('Invalid number of arguments: $text');
     }
-    numArgs = int.parse(text.trim());
+    final count = int.tryParse(text.trim());
+    if (count == null || count > 9) {
+      throw KatexParseException('Invalid number of arguments: $text');
+    }
+    numArgs = count;
     arg = exp.consumeArg().tokens;
   }
 

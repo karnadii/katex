@@ -516,7 +516,12 @@ ArrayParseNode _alignedHandler(EnvContext context, List<ParseNode> args) {
     for (final node in arg0.body) {
       txt.write(_assertTextord(node).text);
     }
-    numMaths = int.parse(txt.toString());
+    // A short declaration must not allocate an unbounded list of columns.
+    final count = int.tryParse(txt.toString(), radix: 10);
+    if (count == null || count < 1 || count > 10000) {
+      throw KatexParseException('Expected 1 to 10000 alignment pairs');
+    }
+    numMaths = count;
     numCols = numMaths * 2;
   }
   final isAligned = numCols == 0;
