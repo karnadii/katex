@@ -11,6 +11,14 @@ on:
       - "packages/katex_widgets/**"
       - "packages/katex_layout/**"
       - ".github/workflows/katex_widgets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -19,13 +27,15 @@ jobs:
       run:
         working-directory: packages/katex_widgets
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.1
+          flutter-version: 3.50.2
           channel: stable
           cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
-      - run: flutter analyze
+      - run: flutter analyze --fatal-infos
       - run: flutter test
+      - run: dart doc --dry-run
+      - run: dart pub publish --dry-run

@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: "3.47.1"
+  FLUTTER_VERSION: "3.50.2"
 
 jobs:
   meta:
@@ -25,7 +25,7 @@ jobs:
       is_flutter: ${{ steps.meta.outputs.is_flutter }}
       runner: ${{ steps.meta.outputs.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify tag matches pubspec version
         id: meta
@@ -60,7 +60,7 @@ jobs:
       run:
         working-directory: packages/${{ needs.meta.outputs.package }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -85,7 +85,7 @@ jobs:
 
       - name: Analyze (Flutter)
         if: needs.meta.outputs.is_flutter == 'true'
-        run: flutter analyze
+        run: flutter analyze --fatal-infos
 
       - name: Test (Dart)
         if: needs.meta.outputs.is_flutter == 'false'
@@ -94,6 +94,9 @@ jobs:
       - name: Test (Flutter)
         if: needs.meta.outputs.is_flutter == 'true'
         run: flutter test
+
+      - run: dart doc --dry-run
+      - run: dart pub publish --dry-run
 
   publish:
     name: Publish to pub.dev
