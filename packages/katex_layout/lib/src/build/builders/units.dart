@@ -52,7 +52,8 @@ double calculateSize(Measurement sizeValue, Options options) {
         : baseScale;
   }
   final size = sizeValue.number * scale;
-  if (!size.isFinite) {
+  // Leave headroom for nested layout, delimiter sizing and pixel scaling.
+  if (!size.isFinite || size.abs() > 1e6) {
     throw KatexParseException('Dimension exceeds the numeric range');
   }
   return size > options.maxSize ? options.maxSize : size;

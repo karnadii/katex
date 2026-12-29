@@ -131,7 +131,7 @@ ArrayParseNode _parseArray(
       arraystretch = 1;
     } else {
       final parsed = double.tryParse(stretch);
-      if (parsed == null || parsed < 0) {
+      if (parsed == null || !parsed.isFinite || parsed < 0 || parsed > 1e6) {
         throw KatexParseException('Invalid \\arraystretch: $stretch');
       }
       arraystretch = parsed;

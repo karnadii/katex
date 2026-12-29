@@ -99,3 +99,9 @@ MIT (this port) — see `LICENSE`. Ported from KaTeX (MIT). Bundled fonts are SI
 SVG output embeds its KaTeX fonts. If you explicitly trust
 `\includegraphics`, the SVG references the image URL and is no longer
 self-contained. A viewer may request that URL.
+
+### Numeric limits
+
+User dimensions above one million em in magnitude and array stretch factors
+outside 0 to one million are rejected to leave room for layout and scaling.
+The alignment environments accept 1 to 10,000 declared pairs of columns.

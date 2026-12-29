@@ -15,6 +15,10 @@ void main() {
   });
 
   for (final source in [
+    r'\def\arraystretch{NaN}\begin{matrix}x\end{matrix}',
+    r'\def\arraystretch{NaN}\begin{pmatrix}x\end{pmatrix}',
+    r'\def\arraystretch{1e307}\begin{matrix}x\end{matrix}',
+    r'\rule{' + '9' * 308 + r'em}{1em}',
     r'\rule{' + '9' * 320 + r'em}{1em}',
     r'\genfrac{}{}{0pt}{9}{a}{b}',
     r'\genfrac{}{}{0pt}{x}{a}{b}',
@@ -31,7 +35,10 @@ void main() {
       expect(() => renderToSvg(source), throwsA(isA<KatexParseException>()));
       const lenient = KatexOptions(throwOnError: false);
       expect(renderToBox(source, options: lenient).width, greaterThan(0));
-      expect(renderToSvg(source, options: lenient), contains('<svg'));
+      final svg = renderToSvg(source, options: lenient);
+      expect(svg, contains('<svg'));
+      expect(svg, isNot(contains('Infinity')));
+      expect(svg, isNot(contains('NaN')));
     });
   }
 }

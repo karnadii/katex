@@ -44,6 +44,7 @@ library;
 import 'package:katex_layout/src/box/box_node.dart';
 import 'package:katex_layout/src/font/embedded_fonts.g.dart';
 import 'package:katex_layout/src/font/font_types.dart';
+import 'package:katex_layout/src/parse/parse_error.dart';
 import 'package:katex_layout/src/svg/glyph_paths.g.dart';
 
 /// The default em → user-unit scale (SVG user units per em).
@@ -522,6 +523,9 @@ class _SvgSerializer {
   /// Formats a number compactly: integers without a trailing `.0`, otherwise a
   /// fixed (5 dp) representation with trailing zeros trimmed.
   String _num(double v) {
+    if (!v.isFinite) {
+      throw KatexParseException('SVG dimension exceeds the numeric range');
+    }
     if (v == 0) {
       return '0';
     }

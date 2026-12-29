@@ -113,7 +113,13 @@ BoxNode renderToBox(String tex, {KatexOptions options = const KatexOptions()}) {
 /// [renderToBox].
 String renderToSvg(String tex, {KatexOptions options = const KatexOptions()}) {
   final box = renderToBox(tex, options: options);
-  return serializeBox(box, fontSize: defaultFontSize * options.fontSize);
+  try {
+    return serializeBox(box, fontSize: defaultFontSize * options.fontSize);
+  } on KatexParseException {
+    if (options.throwOnError) rethrow;
+    final nodes = errorTree(tex, options.toSettings().errorColor);
+    return serializeBox(renderNodesToBox(nodes, options: options));
+  }
 }
 
 /// The outline of [codepoint] in [font] as SVG path data, or `null` if the font
