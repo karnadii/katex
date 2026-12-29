@@ -1,0 +1,106 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'katex_layout-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'katex_widgets-v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.47.1"
+
+jobs:
+  meta:
+    name: Verify tag
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.meta.outputs.package }}
+      is_flutter: ${{ steps.meta.outputs.is_flutter }}
+      runner: ${{ steps.meta.outputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches pubspec version
+        id: meta
+        run: |
+          package="${GITHUB_REF_NAME%-v*}"
+          dir="packages/${package}"
+          if [ ! -f "${dir}/pubspec.yaml" ]; then
+            echo "Package directory ${dir} not found for tag ${GITHUB_REF_NAME}." >&2
+            exit 1
+          fi
+          version=$(sed -nE 's/^version:[[:space:]]*([^[:space:]#]+).*/\1/p' "${dir}/pubspec.yaml" | head -n1)
+          expected="${package}-v${version}"
+          if [ "${GITHUB_REF_NAME}" != "${expected}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match ${dir}/pubspec.yaml version (${expected})." >&2
+            exit 1
+          fi
+          if grep -qE '^[[:space:]]*flutter:[[:space:]]*$' "${dir}/pubspec.yaml"; then
+            echo "is_flutter=true" >> "${GITHUB_OUTPUT}"
+            echo "runner=macos-15-intel" >> "${GITHUB_OUTPUT}"
+          else
+            echo "is_flutter=false" >> "${GITHUB_OUTPUT}"
+            echo "runner=ubuntu-latest" >> "${GITHUB_OUTPUT}"
+          fi
+          echo "package=${package}" >> "${GITHUB_OUTPUT}"
+
+  verify:
+    name: Verify release
+    needs: meta
+    runs-on: ${{ needs.meta.outputs.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/${{ needs.meta.outputs.package }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Get dependencies (Dart)
+        if: needs.meta.outputs.is_flutter == 'false'
+        run: dart pub get
+
+      - name: Get dependencies (Flutter)
+        if: needs.meta.outputs.is_flutter == 'true'
+        run: flutter pub get
+
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze (Dart)
+        if: needs.meta.outputs.is_flutter == 'false'
+        run: dart analyze --fatal-infos
+
+      - name: Analyze (Flutter)
+        if: needs.meta.outputs.is_flutter == 'true'
+        run: flutter analyze
+
+      - name: Test (Dart)
+        if: needs.meta.outputs.is_flutter == 'false'
+        run: dart test
+
+      - name: Test (Flutter)
+        if: needs.meta.outputs.is_flutter == 'true'
+        run: flutter test
+
+  publish:
+    name: Publish to pub.dev
+    needs: [meta, verify]
+    permissions:
+      contents: read
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: packages/${{ needs.meta.outputs.package }}
