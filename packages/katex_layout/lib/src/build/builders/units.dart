@@ -51,5 +51,9 @@ double calculateSize(Measurement sizeValue, Options options) {
         ? baseScale * unitOptions.sizeMultiplier / options.sizeMultiplier
         : baseScale;
   }
-  return sizeValue.number * scale;
+  final size = sizeValue.number * scale;
+  if (!size.isFinite) {
+    throw KatexParseException('Dimension exceeds the numeric range');
+  }
+  return size > options.maxSize ? options.maxSize : size;
 }

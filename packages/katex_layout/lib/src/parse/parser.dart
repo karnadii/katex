@@ -612,6 +612,9 @@ class Parser {
       throw KatexParseException("Invalid size: '${res.text}'", loc: res.loc);
     }
     final number = double.parse('${match.group(1)}${match.group(2)}');
+    if (!number.isFinite) {
+      throw KatexParseException('Non-finite dimension', loc: res.loc);
+    }
     final unit = match.group(3)!;
     if (!_validUnit(unit)) {
       throw KatexParseException("Invalid unit: '$unit'", loc: res.loc);

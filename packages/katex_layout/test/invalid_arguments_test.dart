@@ -2,7 +2,20 @@ import 'package:katex_layout/katex_layout.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('maxSize caps converted dimensions of rules and trusted images', () {
+    const options = KatexOptions(maxSize: 2, trust: KatexTrust.all);
+    for (final source in [
+      r'\rule{12em}{5em}',
+      r'\includegraphics[width=12em,height=5em]{foo}',
+    ]) {
+      final box = renderToBox(source, options: options);
+      expect(box.width, 2);
+      expect(box.height, 2);
+    }
+  });
+
   for (final source in [
+    r'\rule{' + '9' * 320 + r'em}{1em}',
     r'\genfrac{}{}{0pt}{9}{a}{b}',
     r'\genfrac{}{}{0pt}{x}{a}{b}',
     r'\genfrac{}{}{0pt}{10}{a}{b}',
