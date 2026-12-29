@@ -40,11 +40,12 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.47.1
           channel: stable
 
       # jaspr_cli drives the static build (flutter: embedded, mode: static).
       - name: Install jaspr CLI
-        run: dart pub global activate jaspr_cli
+        run: dart pub global activate jaspr_cli 0.23.2
 
       - name: Install site dependencies
         run: flutter pub get
@@ -73,6 +74,8 @@ jobs:
           path: site/build/jaspr
 
   deploy:
+    # Forks without Pages still build and validate the comparison site.
+    if: github.event.repository.has_pages == true
     needs: build
     runs-on: ubuntu-latest
     environment:

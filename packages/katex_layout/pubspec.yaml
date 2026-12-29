@@ -1,7 +1,6 @@
 name: katex_layout
 description: A pure-Dart port of KaTeX. Parses LaTeX math to a backend-agnostic box tree and serializes it to SVG — no Flutter dependency.
 version: 0.1.0
-publish_to: none
 repository: https://github.com/karnadii/katex/tree/main/packages/katex_layout
 homepage: https://github.com/karnadii/katex
 issue_tracker: https://github.com/karnadii/katex/issues

@@ -1,7 +1,6 @@
 name: katex_widgets
 description: LaTeX math widgets for Flutter with the layout and fonts of KaTeX. Native painting, line breaking, inline math, animation and text in every script.
 version: 0.1.0
-publish_to: none
 repository: https://github.com/karnadii/katex/tree/main/packages/katex_widgets
 homepage: https://github.com/karnadii/katex
 issue_tracker: https://github.com/karnadii/katex/issues
