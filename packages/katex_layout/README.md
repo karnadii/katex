@@ -93,3 +93,9 @@ fonts, environments, …). Full command/macro coverage and stretchy-glyph stacki
 
 MIT (this port) — see `LICENSE`. Ported from KaTeX (MIT). Bundled fonts are SIL OFL; see
 `assets/fonts/OFL.txt`.
+
+### External images
+
+SVG output embeds its KaTeX fonts. If you explicitly trust
+`\includegraphics`, the SVG references the image URL and is no longer
+self-contained. A viewer may request that URL.

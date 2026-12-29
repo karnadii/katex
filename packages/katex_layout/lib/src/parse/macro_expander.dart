@@ -355,7 +355,14 @@ class MacroExpander implements MacroContext {
             tokens.removeAt(i + 1); // drop first #
           } else if (_paramDigitRegex.hasMatch(tok.text)) {
             // replace the placeholder with the indicated argument
-            final arg = args[int.parse(tok.text) - 1];
+            final index = int.parse(tok.text) - 1;
+            if (index < 0 || index >= args.length) {
+              throw KatexParseException(
+                'Not a valid argument number',
+                loc: tok.loc,
+              );
+            }
+            final arg = args[index];
             tokens.replaceRange(i, i + 2, arg);
           } else {
             throw KatexParseException(

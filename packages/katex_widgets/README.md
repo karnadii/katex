@@ -113,3 +113,8 @@ painter.paint(canvas, painter.size);
 
 MIT, see [`LICENSE`](LICENSE). Ported from KaTeX (MIT). The fonts are under the SIL Open Font
 License, see [`fonts/OFL.txt`](fonts/OFL.txt).
+
+### External images
+
+When explicitly trusted, `\includegraphics` reserves space and draws a
+placeholder. The Flutter painter does not download or display the image.

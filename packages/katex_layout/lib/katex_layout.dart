@@ -107,7 +107,7 @@ BoxNode renderToBox(String tex, {KatexOptions options = const KatexOptions()}) {
   }
 }
 
-/// Renders [tex] to a self-contained SVG, with the fonts it needs embedded.
+/// Renders [tex] to SVG with embedded fonts. Trusted images use external URLs.
 ///
 /// [KatexOptions.fontSize] scales the drawing. Invalid input is treated as in
 /// [renderToBox].

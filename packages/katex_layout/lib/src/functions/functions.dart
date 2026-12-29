@@ -271,14 +271,22 @@ void _registerGenfrac() {
         }
         MathStyle? size;
         final styl = args[3];
-        if (styl is OrdGroupParseNode) {
-          if (styl.body.isNotEmpty) {
-            final textOrd = _assertTextord(styl.body[0]);
-            size = stylArray[int.parse(textOrd.text)];
+        final styles = styl is OrdGroupParseNode ? styl.body : [styl];
+        if (styles.isNotEmpty) {
+          final node = styles.first;
+          final index = node is TextOrdParseNode
+              ? int.tryParse(node.text)
+              : null;
+          if (styles.length != 1 ||
+              index == null ||
+              index < 0 ||
+              index >= stylArray.length) {
+            throw KatexParseException(
+              'Expected a fraction style from 0 to 3',
+              loc: node.loc,
+            );
           }
-        } else {
-          final textOrd = _assertTextord(styl);
-          size = stylArray[int.parse(textOrd.text)];
+          size = stylArray[index];
         }
         return _wrapWithStyle(
           GenfracParseNode(
