@@ -461,6 +461,22 @@ class MacroExpander implements MacroContext {
 
   /// Returns the expanded macro as a reversed list of tokens plus a macro
   /// argument count, or `null` if no such macro.
+  int _callbackDepth = 0;
+
+  // Lookahead macros can request another expansion before the current one
+  // returns and is counted against maxExpand.
+  Object _invokeMacro(MacroFunction function) {
+    if (_callbackDepth >= 64) {
+      throw KatexParseException('Maximum macro callback depth exceeded');
+    }
+    _callbackDepth++;
+    try {
+      return function(this);
+    } finally {
+      _callbackDepth--;
+    }
+  }
+
   MacroExpansion? _getExpansion(String name) {
     final definition = macros.get(name);
 
@@ -476,7 +492,7 @@ class MacroExpander implements MacroContext {
       }
     }
     final expansion = definition is MacroFunction
-        ? definition(this)
+        ? _invokeMacro(definition)
         : definition;
     if (expansion is String) {
       var numArgs = 0;

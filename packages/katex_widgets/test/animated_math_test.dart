@@ -92,6 +92,23 @@ int _inkCount(
 }
 
 void main() {
+  test('matrix struts do not add reveal steps', () {
+    final box = renderToBox(r'\begin{matrix}a&b\\c&d\end{matrix}');
+    expect(countRevealableLeaves(box), 4);
+  });
+
+  testWidgets('disabling autoplay cancels pending completion', (tester) async {
+    var completions = 0;
+    Widget formula(bool play) => MaterialApp(
+      home: AnimatedMath('x', autoPlay: play, onCompleted: () => completions++),
+    );
+    await tester.pumpWidget(formula(true));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(formula(false));
+    await tester.pump(const Duration(seconds: 1));
+    expect(completions, 0);
+  });
+
   testWidgets('renders and runs a left-to-right reveal without error', (
     tester,
   ) async {

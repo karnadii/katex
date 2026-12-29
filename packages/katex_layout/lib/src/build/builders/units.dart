@@ -29,10 +29,7 @@ double calculateSize(Measurement sizeValue, Options options) {
   final double scale;
   final unit = sizeValue.unit;
   if (_ptPerUnit.containsKey(unit)) {
-    scale =
-        _ptPerUnit[unit]! /
-        options.fontMetrics().ptPerEm /
-        options.sizeMultiplier;
+    scale = _ptPerUnit[unit]! / options.fontMetrics().ptPerEm;
   } else if (unit == 'mu') {
     scale = options.fontMetrics().cssEmPerMu;
   } else {

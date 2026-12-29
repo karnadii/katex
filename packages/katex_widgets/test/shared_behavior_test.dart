@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:katex_layout/katex_layout.dart' show defaultTextRunMeasurer;
 import 'package:katex_widgets/katex_widgets.dart';
 import 'package:katex_widgets/src/render/render_math.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,29 @@ RenderMath _math(WidgetTester tester) =>
 Size _shown(WidgetTester tester) => tester.getRect(find.byType(MathLeaf)).size;
 
 void main() {
+  testWidgets('a wrapped measurement error reaches onError', (tester) async {
+    var calls = 0;
+    final options = KatexOptions(
+      measureTextRun: (request) {
+        if (++calls > 1) throw StateError('measurement failed');
+        return defaultTextRunMeasurer(request);
+      },
+    );
+    await _pump(
+      tester,
+      Math(
+        r'\text{مرحبا}+a+b+c+d',
+        options: options,
+        maxWidth: 25,
+        cache: MathBoxCache(),
+        onError: (_, details) => const Text('measurement fallback'),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('measurement fallback'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final MapEntry(key: name, value: show) in _ways.entries) {
     group(name, () {
       testWidgets('takes size and colour from the text around it', (

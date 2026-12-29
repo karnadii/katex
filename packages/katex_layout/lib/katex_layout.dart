@@ -8,7 +8,8 @@
 ///   for tools that read or change the parse tree in between.
 library;
 
-import 'package:katex_layout/src/ast/parse_node.dart' show ParseNode;
+import 'package:katex_layout/src/ast/parse_node.dart'
+    show ParseNode, TagParseNode;
 import 'package:katex_layout/src/box/box_node.dart';
 import 'package:katex_layout/src/build/build_expression.dart';
 import 'package:katex_layout/src/build/katex_options.dart';
@@ -86,7 +87,23 @@ BoxNode renderNodesToBox(
   List<ParseNode> nodes, {
   KatexOptions options = const KatexOptions(),
 }) {
-  return buildHTML(nodes, options.toOptions(), maxWidth: options.maxWidth);
+  final layout = options.toOptions();
+  if (nodes case [final TagParseNode tagged]) {
+    final tag = buildHTML(tagged.tag, layout);
+    const gap = KernNode(1);
+    final available = options.maxWidth - tag.width - gap.width;
+    final body = buildHTML(
+      tagged.body,
+      layout,
+      maxWidth: available > 0 ? available : options.maxWidth,
+    );
+    final label = SpanNode([tag], classes: const ['tag']);
+    return SpanNode(
+      options.leqno ? [label, gap, body] : [body, gap, label],
+      classes: const ['katex-html'],
+    );
+  }
+  return buildHTML(nodes, layout, maxWidth: options.maxWidth);
 }
 
 /// Parses [tex] and lays it out.

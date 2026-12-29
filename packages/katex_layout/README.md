@@ -25,7 +25,7 @@ void main() {
 
   // Wrap a long expression: `maxWidth` is a budget in EM, and breaks land only
   // at TeX's opportunities — after a top-level binary operator or relation, or
-  // an explicit \allowbreak. The root is then a VListNode of lines.
+  // an explicit \allowbreak. A root SpanNode contains the VListNode of lines.
   final wrapped = renderToBox(r'a + b + c = d + e + f', options: const KatexOptions(maxWidth: 8));
 }
 ```

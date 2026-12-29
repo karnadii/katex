@@ -199,6 +199,7 @@ class _AnimatedMathState extends State<AnimatedMath>
       _progress.dispose();
       _listen();
     }
+    if (!widget.autoPlay && oldWidget.autoPlay) _own?.stop();
     _own?.duration = _duration;
     final isOther =
         oldWidget.tex != widget.tex || oldWidget.mode != widget.mode;

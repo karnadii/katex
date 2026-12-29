@@ -839,6 +839,12 @@ class Parser {
     // Transform trailing combining characters into accents.
     if (match != null) {
       final marks = match.group(0)!;
+      if (_groupDepth + marks.length > 128) {
+        throw KatexParseException(
+          'Maximum accent depth exceeded',
+          loc: nucleus.loc,
+        );
+      }
       for (var i = 0; i < marks.length; i++) {
         final accent = marks[i];
         final command = _unicodeAccentCommand(accent, mode);

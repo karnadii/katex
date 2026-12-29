@@ -131,9 +131,9 @@ class MathView extends StatelessWidget {
         textScaler: textScaler,
       );
     }
-    return MathLeaf(
+    Widget leaf(MathWrapper wrap) => MathLeaf(
       label: tex,
-      wrap: source.layOut,
+      wrap: wrap,
       geometry: (
         box: box,
         fontSize: (textScaler ?? MediaQuery.textScalerOf(context)).scale(
@@ -152,6 +152,36 @@ class MathView extends StatelessWidget {
         animationMode: animationMode,
         progress: progress,
       ),
+    );
+    if (throwOnError || (!softWrap && maxWidth == null)) {
+      return leaf(source.layOut);
+    }
+    // A wrap can fail during layout or intrinsic measurement. Keep the
+    // unwrapped metrics for this frame and build the error widget next frame.
+    Object? failure;
+    return StatefulBuilder(
+      builder: (context, update) {
+        if (failure case final Object error) {
+          return _MathError(
+            details: MathErrorDetails(tex: tex, error: error),
+            onError: onError,
+            fontSize: fontSize,
+            textScaler: textScaler,
+          );
+        }
+        return leaf((width) {
+          if (failure != null) return box;
+          try {
+            return source.layOut(width);
+          } on Object catch (error) {
+            failure = error;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) update(() {});
+            });
+            return box;
+          }
+        });
+      },
     );
   }
 }

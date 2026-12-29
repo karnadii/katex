@@ -41,23 +41,32 @@ InlineSpan mathSpan(
 }) => WidgetSpan(
   alignment: PlaceholderAlignment.baseline,
   baseline: TextBaseline.alphabetic,
-  child: MathView(
-    tex,
-    displayMode: displayMode,
-    fontSize: fontSize,
-    color: color,
-    options: options,
-    softWrap: false,
-    maxWidth: maxWidth,
-    minShrinkScale: minShrinkScale,
-    haloColor: haloColor,
-    haloWidth: haloWidth,
-    // The paragraph scales the widgets in it.
-    textScaler: TextScaler.noScaling,
-    throwOnError: throwOnError,
-    onError: onError,
-    cache: cache,
-    // As close to the words as letters are.
-    inkPadEm: 0,
+  child: Builder(
+    builder: (context) {
+      // WidgetSpan scales its entire child after layout.
+      final size =
+          fontSize ?? DefaultTextStyle.of(context).style.fontSize ?? 14;
+      final scaled = MediaQuery.textScalerOf(context).scale(size);
+      final factor = size > 0 && scaled > 0 ? scaled / size : 1.0;
+      return MathView(
+        tex,
+        displayMode: displayMode,
+        fontSize: fontSize,
+        color: color,
+        options: options,
+        softWrap: false,
+        maxWidth: maxWidth == null ? null : maxWidth / factor,
+        minShrinkScale: minShrinkScale,
+        haloColor: haloColor,
+        haloWidth: haloWidth,
+        // The paragraph scales the widgets in it.
+        textScaler: TextScaler.noScaling,
+        throwOnError: throwOnError,
+        onError: onError,
+        cache: cache,
+        // As close to the words as letters are.
+        inkPadEm: 0,
+      );
+    },
   ),
 );

@@ -209,13 +209,19 @@ List<BoxNode> buildExpression(
   }
 
   var glueOptions = options;
-  if (expression.length == 1) {
-    final node = expression.first;
+  var styled = expression;
+  while (styled.length == 1) {
+    final node = styled.first;
+    if (node is ColorParseNode) {
+      styled = node.body;
+      continue;
+    }
     if (node is SizingParseNode) {
       glueOptions = options.havingSize(node.size);
     } else if (node is StylingParseNode) {
       glueOptions = options.havingStyle(Style.fromStr(node.style));
     }
+    break;
   }
 
   // Dummy boundary atoms for spacing at the edges.

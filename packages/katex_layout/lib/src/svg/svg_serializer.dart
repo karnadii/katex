@@ -96,8 +96,40 @@ class _SvgSerializer {
 
   String serialize(BoxNode root) {
     final widthU = root.width * fontSize;
-    final heightU = root.height * fontSize;
-    final depthU = root.depth * fontSize;
+    // Smash suppresses layout metrics but its ink still needs a viewport.
+    var height = root.height;
+    var depth = root.depth;
+    void includeSmashes(BoxNode node, double shift) {
+      switch (node) {
+        case HBoxNode() || SpanNode():
+          final children = node is HBoxNode
+              ? node.children
+              : (node as SpanNode).children;
+          for (final child in children) {
+            if (node is HBoxNode) {
+              if (node.smashHeight && child.height - shift > height) {
+                height = child.height - shift;
+              }
+              if (node.smashDepth && child.depth + shift > depth) {
+                depth = child.depth + shift;
+              }
+            }
+            includeSmashes(child, shift);
+          }
+        case VListNode():
+          for (final pos in node.positions) {
+            includeSmashes(pos.box, shift + pos.shift);
+          }
+        case EncloseNode():
+          includeSmashes(node.child, shift);
+        default:
+          break;
+      }
+    }
+
+    includeSmashes(root, 0);
+    final heightU = height * fontSize;
+    final depthU = depth * fontSize;
     // A symmetric margin so glyph ink that overshoots the metric box
     // (ascenders, descenders, italic / negative-bearing overhang on edge
     // glyphs) is not clipped by the viewBox. See [_contentPadEm].

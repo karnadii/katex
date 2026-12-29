@@ -101,6 +101,12 @@ void _splitIntoRuns(
   }
 
   final isInRun = [for (final c in characters) !c.isDrawnByKatex];
+  // A variation selector or enclosing mark must stay with its base.
+  for (var i = characters.length - 1; i > 0; i--) {
+    if (isInRun[i] && _mark.hasMatch(characters[i].text)) {
+      isInRun[i - 1] = true;
+    }
+  }
   void joinGreek(int index, int neighbour) {
     if (isInRun[neighbour] &&
         _isGreek(characters[neighbour]) &&
@@ -151,6 +157,7 @@ bool _startsRtl(List<_Character> characters) {
   return false;
 }
 
+final RegExp _mark = RegExp(r'^\p{M}', unicode: true);
 final RegExp _letter = RegExp(r'\p{L}', unicode: true);
 
 bool _isGreek(_Character character) {
@@ -199,7 +206,10 @@ _Character? _characterOf(ParseNode node, Options options) {
       final letter = _characterOf(_onlyChild(base), options);
       return mark == null || letter == null
           ? null
-          : _Character('${letter.text}$mark', isDrawnByKatex: true);
+          : _Character(
+              '${letter.text}$mark',
+              isDrawnByKatex: letter.isDrawnByKatex,
+            );
     default:
       return null;
   }
