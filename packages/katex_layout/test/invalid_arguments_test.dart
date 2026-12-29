@@ -2,6 +2,11 @@ import 'package:katex_layout/katex_layout.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('empty dashed separators do not emit zero-width strokes', () {
+    final svg = renderToSvg(r'x+\begin{matrix}\hdashline\end{matrix}');
+    expect(svg, isNot(contains('stroke-dasharray')));
+  });
+
   test('maxSize caps converted dimensions of rules and trusted images', () {
     const options = KatexOptions(maxSize: 2, trust: KatexTrust.all);
     for (final source in [

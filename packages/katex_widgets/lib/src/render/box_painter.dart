@@ -920,9 +920,14 @@ final class KatexBoxPainter extends CustomPainter {
       // thin dimension; dash cadence ~3× the stroke (browser-default look).
       final w = right - left;
       final h = bottom - top;
+      if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0) return;
       final isVertical = h >= w;
       final sw = isVertical ? w : h;
-      final dash = sw * 3;
+      // Keep the entire line visible even for extreme aspect ratios.
+      const maxSegments = 4096;
+      final length = isVertical ? h : w;
+      final minDash = length / (2 * maxSegments);
+      final dash = sw * 3 < minDash ? minDash : sw * 3;
       // In the halo pass the dash is drawn thicker, in the halo colour, so
       // the halo follows the dash pattern (including its gaps) instead of
       // boxing the whole rule.
@@ -949,7 +954,7 @@ final class KatexBoxPainter extends CustomPainter {
       final dx = isVertical ? 0.0 : 1.0;
       final dy = isVertical ? 1.0 : 0.0;
       var pos = 0.0;
-      while (pos < total) {
+      for (var i = 0; i < maxSegments && pos < total; i++) {
         final segEnd = (pos + dash).clamp(0.0, total);
         canvas.drawLine(
           Offset(sx + dx * pos, sy + dy * pos),

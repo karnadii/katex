@@ -93,6 +93,17 @@ int _inkCount(({ByteData rgba, int width, int height}) img, {Rect? region}) {
 }
 
 void main() {
+  test('dashed rules handle empty and extreme dimensions', () {
+    for (final box in [
+      renderToBox(r'x+\begin{matrix}\hdashline\end{matrix}'),
+      const RuleNode(width: 1, height: -1, isDashed: true),
+      const RuleNode(width: 1e6, height: 1e-12, isDashed: true),
+      const RuleNode(width: 1e-12, height: 1e6, isDashed: true),
+    ]) {
+      _paintToPicture(box, 20).dispose();
+    }
+  });
+
   const fontSize = 20.0;
 
   group('boxSizePx', () {

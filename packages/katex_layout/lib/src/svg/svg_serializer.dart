@@ -370,6 +370,7 @@ class _SvgSerializer {
     // top edge sits at y = -height.
     final y = -node.height * fontSize;
     if (node.isDashed) {
+      if (w <= 0 || h <= 0) return;
       // A dashed line down the rule's long axis (KaTeX renders `:`/`\hdashline`
       // as a CSS `dashed` border). Stroke width = the thin dimension; the dash
       // cadence is ~3× the stroke, matching the browser default look.
